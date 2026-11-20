@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0b0d0a"><meta name="screen-orientation" content="landscape"><meta name="x5-orientation" content="landscape"><meta name="x5-fullscreen" content="true"><meta name="full-screen" content="yes"><link rel="manifest" href='data:application/manifest+json,{"name":"Posto A3C","short_name":"A3C","display":"fullscreen","orientation":"landscape","background_color":"#0b0d0a","theme_color":"#0b0d0a"}'>
-<title>Posto A3C</title>
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#0b0d0a"><meta name="screen-orientation" content="landscape"><meta name="x5-orientation" content="landscape"><meta name="x5-fullscreen" content="true"><meta name="full-screen" content="yes"><link rel="manifest" href='data:application/manifest+json,{"name":"ApocalZ","short_name":"ApocalZ","display":"fullscreen","orientation":"landscape","background_color":"#0b0d0a","theme_color":"#0b0d0a"}'>
+<title>ApocalZ</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0d0a}
 *{box-sizing:border-box}
@@ -221,7 +221,7 @@ function moveVec() {
   </style>`);
   document.body.insertAdjacentHTML('beforeend', `<div id="tui" style="${IS_TOUCH ? '' : 'display:none'}">
     <div id="stick" class="z"><div id="nub"></div></div>
-    <div id="btns" class="z"><button id="bD" class="sm" style="grid-column:2">▦</button><button id="bP" class="sm" style="grid-column:1;grid-row:1;display:none">🎣</button><button id="bF">🎯</button><button id="bA">⛏</button></div></div>`);
+    <div id="btns" class="z"><button id="bP" class="sm" style="grid-column:1;grid-row:1;display:none">🎣</button><button id="bF" style="grid-row:2;grid-column:1">🎯</button><button id="bA" style="grid-row:2;grid-column:2">⛏</button></div></div>`);
   const st = document.getElementById('stick'), nub = document.getElementById('nub'), R = 55;
   let id = null, cx = 0, cy = 0;
   const set = (dx, dy) => {
@@ -240,7 +240,6 @@ function moveVec() {
   F.addEventListener('pointerdown', e => { e.preventDefault(); TOUCH.fire = true; });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) F.addEventListener(ev, () => TOUCH.fire = false);
   document.getElementById('bP').addEventListener('pointerdown', e => { e.preventDefault(); if (typeof fishTap === 'function') fishTap(); });      // botao extra: pescar (so aparece com a vara equipada)
-  document.getElementById('bD').addEventListener('pointerdown', e => { e.preventDefault(); DEBUG.on = !DEBUG.on; });
 })();
 
 /* --- 20_player.js --- */
@@ -507,7 +506,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sl b{position:absolute;right:4px;bottom:2px;font-size:calc(var(--sq,56px)*.27);line-height:1;text-shadow:0 1px 0 #000,0 0 3px #000;color:#fff}.sl .k{position:absolute;left:4px;top:2px;font-size:calc(var(--sq,56px)*.21);opacity:.8;text-shadow:0 1px 0 #000}
 .dbar{position:absolute;left:12%;right:12%;bottom:3px;height:4px;background:#000;border-radius:2px;overflow:hidden}.dbar i{display:block;height:100%;background:#8fd16a}.dbar.lo i{background:#e0603a}
 .pesoc{width:var(--sq,56px);height:var(--sq,56px);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--sq,56px)*.21);line-height:1.15;text-align:center;color:#d8e0c8;opacity:.9}.pesoc i{display:block;width:80%;height:5px;background:#000;border-radius:2px;overflow:hidden;margin-top:3px}.pesoc i u{display:block;height:100%;background:#9aa6a0;text-decoration:none}.pesoc.cheio i u{background:#e0603a}
-#bchao{width:calc(150px*var(--ui,1));font-size:calc(12px*var(--ui,1));padding:6px}#bchao button{display:flex;align-items:center;gap:5px;width:100%;margin:2px 0;text-align:left;font-size:calc(12px*var(--ui,1))}#bchao img{width:calc(22px*var(--ui,1));height:calc(22px*var(--ui,1));image-rendering:pixelated}
+#bcol{display:flex;flex-direction:column;gap:6px;max-height:96vh;min-height:0}#bcol #binv{flex:0 1 auto;min-height:0;min-width:calc(268px*var(--ui,1))}#bchao{flex:none;box-sizing:border-box;width:100%;font-size:calc(12px*var(--ui,1));padding:5px 6px}#bchao .hd{margin-bottom:2px}#bchao .cgl{max-height:calc(3.5*(22px*var(--ui,1) + 2px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}#bchao button,#bchao button.cgi{display:flex;align-items:center;gap:5px;width:100%;height:calc(22px*var(--ui,1));margin:0 0 2px;padding-top:0;padding-bottom:0;text-align:left;font-size:calc(12px*var(--ui,1))}#bchao img{width:calc(22px*var(--ui,1));height:calc(22px*var(--ui,1));image-rendering:pixelated}
 #bbox,#binv,#bcinv,#bbau{display:flex;flex-direction:column;overflow:auto;box-sizing:border-box;max-height:96vh}#bbox .hd,#binv .hd,#bcinv .hd,#bbau .hd{flex:none}#bbox small,#binv small,#bcinv small,#bbau small{margin-top:2px}
 #binv,#bcinv,#bbau{font-size:calc(12px*var(--ui,1))}#bbox{font-size:calc(13px*var(--ui,1))}#bbox .hd,#binv .hd,#bcinv .hd,#bbau .hd{font-size:calc(15px*var(--ui,1))}#bbox button,#bbau button{font-size:calc(14px*var(--ui,1))}#bbox{width:min(60vw,calc(540px*var(--ui,1)))}#bbox .eqrow{flex:none;flex-wrap:nowrap;justify-content:flex-start}#bbox .eqinfo{flex:1;min-width:0}
 #bbau{width:calc(5*var(--sqc,56px) + 4*var(--sg,5px) + var(--us,1)*24px + 14px)}#binv,#bcinv{width:calc(4*var(--sq,56px) + 3*var(--sg,5px) + var(--us,1)*24px + 14px)}#binv .bslots,#bcinv .bslots{grid-template-columns:repeat(4,var(--sq,56px))}#bbau .bslots{grid-template-columns:repeat(5,var(--sqc,56px))}#bbau .sl{width:var(--sqc,56px);height:var(--sqc,56px)}#bbau .sl b{font-size:calc(var(--sqc,56px)*.27)}.pesoh{float:right;font-size:calc(11px*var(--ui,1));font-weight:400;opacity:.9;margin:4px 40px 0 0}      /* inventario: 3 colunas x 3 linhas visiveis (a barra rapida ocupa 2 linhas: 3 + 1 slot e a celula de peso) */
@@ -516,7 +515,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #bcap{min-height:16px;font-size:12px;color:#ffe28a;margin:2px 0}#bbau .bhint{opacity:.75;margin-top:2px}
 @media (max-height:560px){#bbox .eqinfo>.res:last-child{display:none}}
 </style>`);
-document.body.insertAdjacentHTML('beforeend', '<div id="bagp"><div id="bbox" class="bx"></div><div id="bchao" class="bx"></div><div id="binv" class="bx"></div></div>');      // DUAS janelas simultaneas: bbox = boneco + item (nome, descricao, acoes); binv = barra rapida fixa + mochila (5x5 visiveis, rolavel)
+document.body.insertAdjacentHTML('beforeend', '<div id="bagp"><div id="bbox" class="bx"></div><div id="bcol"><div id="binv" class="bx"></div><div id="bchao" class="bx"></div></div></div>');      // DUAS janelas simultaneas: bbox = boneco + item (nome, descricao, acoes); binv = barra rapida fixa + mochila (5x5 visiveis, rolavel)
 const ICON = {}, iconURL = id => ICON[id] || (ICON[id] = (typeof IMGSRC !== 'undefined' && IMGSRC['ic_' + id]) || (() => { const c = document.createElement('canvas'); c.width = c.height = 36; drawIcon(c.getContext('2d'), id, 0, 0, 3); return c.toDataURL(); })());
 const slotId = s => s && (s.z === 'e' ? EQP[s.i] : s.z === 'h' ? HB[s.i] : (bpList()[s.i] || {}).id);
 const sqSlot = (at, id, n, o = {}) => !id ? `<button class="sl e${o.on ? ' on' : ''}" ${at}>${o.k || ''}</button>` : `<button class="sl${o.on ? ' on' : ''}${o.broken ? ' e' : ''}" ${at} data-id="${id}" title="${ITEM[id].n}${o.broken ? ' (quebrado)' : ''}">${o.k || ''}<img src="${iconURL(id)}">${o.dur !== undefined ? `<span class="dbar${o.dur < .25 ? ' lo' : ''}"><i style="width:${Math.round(o.dur * 100)}%"></i></span>${o.units > 1 ? `<b>×${o.units}</b>` : ''}` : `<b>${n}</b>`}</button>`;      // slot QUADRADO sem texto: so icone, quantidade (ou barra de durabilidade); o nome fica no title e no painel do item
@@ -540,7 +539,7 @@ function renderBag() {
     <div class="res">Fome: <b>${Math.round(GAME.hunger)}%</b> <small>— ${GAME.hunger <= 0 ? 'passando fome!' : 'cace cervos e asse a carne na fogueira da base'}</small></div></div></div>
     <div class="itemcard">${id ? `<div class="ic"><img src="${iconURL(id)}"><div><b>${nome}</b><small>${itemDesc(id)}${dsel}${EQUIP[id] || id in DUR ? '' : `${itemW(id)} kg cada · pilha ${STACK[id]}`}${eq && BAG[id] ? `Durabilidade ${DURV[id]}/${DUR[id]} — crie um novo na bancada quando quebrar.` : ''}</small></div></div>
     <div class="bact">${EDIBLE[id] ? '<button data-a="eat">Comer</button>' : ''}${id === 'curativo' ? '<button data-a="heal">Usar curativo</button>' : ''}${CONSUM[id] ? '<button data-a="use">Usar</button>' : ''}${EQUIP[id] && BP.sel.z !== 'e' ? '<button data-a="equip">Equipar</button>' : ''}${BP.sel && BP.sel.z === 'e' ? '<button data-a="unequip">Remover</button>' : `<button data-a="drop">${eq ? 'Descartar' : AMMO_TIPOS.includes(id) ? 'Soltar 10' : 'Soltar 1'}</button>`}</div>` : '<small>Toque num item (ou num espaço de equipamento) para ver o nome, a descrição e as ações. Depois toque num destino para trocar de lugar.</small>'}</div>`;
-  $('bchao').innerHTML = chaoHTML(); $('bchao').style.display = $('bchao').innerHTML ? '' : 'none';
+  $('bchao').innerHTML = chaoHTML(); $('bchao').style.display = $('bchao').innerHTML ? '' : 'none'; const cx = $('bchao').innerHTML ? 1 : 0; if ((BP.chaoX || 0) !== cx) { BP.chaoX = cx; window.bagSz && window.bagSz(); }      // com lista do chao: slots menores (nao achata a mochila)
   $('binv').innerHTML = `<div class="hd"><b>Inventário</b><button id="bstack" style="margin-left:8px">Empilhar</button><span class="pesoh">⚖ ${peso.toFixed(1)}/${BP.pesoMax} kg</span></div>
     <small>Barra rápida (fixa)</small><div class="bslots hotrow">${hot}</div>
     <small>Mochila${BP.bolsos ? ' (+bolsos do colete)' : ''}</small><div class="bscroll sq3"><div class="bslots">${bag}</div></div>`;
@@ -571,7 +570,7 @@ function closeBag() { $('bagp').classList.remove('on'); GAME.ui = false; setMenu
 const toggleBag = () => bagOpen() ? closeBag() : openBag();
 addEventListener('keydown', e => { if (e.key === 'b' || e.key === 'B') toggleBag(); else if (e.key === 'Escape' && bagOpen()) closeBag(); });
 
-(function () { const upd = () => { const h = innerHeight, cw = document.getElementById('cv').getBoundingClientRect().width, us = cw >= 1700 ? 3 : cw >= 1100 ? 2 : 1,      /* mesma regra do --us da skin (evita ler o valor antigo na ordem dos listeners) */ r = document.documentElement.style; const ui = Math.max(1.12, Math.min(1.6, h / 380)); r.setProperty('--ui', ui.toFixed(3)); r.setProperty('--eqs', Math.max(.85, Math.min(1.5, h / 500)).toFixed(3)); r.setProperty('--sg', '5px'); r.setProperty('--sq', Math.max(40, Math.min(110, Math.floor((h * .97 - 24 * us - 66 * ui - 50) / 4))) + 'px'); r.setProperty('--sqc', Math.max(36, Math.min(100, Math.floor((h * .97 - 24 * us - 66 * ui - 50) / 5))) + 'px'); }; addEventListener('resize', upd); upd(); })();      // --sq: lado do slot QUADRADO (cabe barra + 5x5 na altura da tela), --eqs: boneco
+(function () { const upd = () => { const h = innerHeight, xl = BP.chaoX || 0, cw = document.getElementById('cv').getBoundingClientRect().width, us = cw >= 1700 ? 3 : cw >= 1100 ? 2 : 1,      /* mesma regra do --us da skin (evita ler o valor antigo na ordem dos listeners) */ r = document.documentElement.style; const ui = Math.max(1.12, Math.min(1.6, h / 380)); r.setProperty('--ui', ui.toFixed(3)); r.setProperty('--eqs', Math.max(.85, Math.min(1.5, h / 500)).toFixed(3)); r.setProperty('--sg', '5px'); r.setProperty('--sq', Math.max(xl ? 34 : 40, Math.min(110, Math.floor((h * .97 - 24 * us - 66 * ui - 50 - xl * (ui * 94 + 24)) / 4))) + 'px'); r.setProperty('--sqc', Math.max(36, Math.min(100, Math.floor((h * .97 - 24 * us - 66 * ui - 50 - xl * (ui * 94 + 24)) / 5))) + 'px'); }; addEventListener('resize', upd); window.bagSz = upd; upd(); })();      // --sq: lado do slot QUADRADO (cabe barra + 5x5 na altura da tela), --eqs: boneco
 
 /* --- 24_equip.js --- */
 /* ===== 24_equip.js — equipamentos (machado, pistola, arco): so funcionam fixados na barra rapida e EQUIPADOS (GAME.weap: uma arma na mao, mostrada ao lado da barra; o machado e uma delas); gastam durabilidade; quebram e sao refeitos na bancada ===== */
@@ -2987,7 +2986,7 @@ function merchMeet(n) { n.d8 = dir8(player.x - n.x, (player.y - n.y) * 2); n.wai
 const offerOk = o => !(o.items && o.items.some(([k]) => k === 'planta_helicoptero') && !HELI_CFG.ativa) && !(o.equip && BAG[o.equip]) && !(o.items && o.items.some(([k]) => k === 'martelo') && BAG.martelo) && !(o.items && o.items.some(([k]) => PLANTAS[k] && (BAG[k] || GAME.plantas[PLANTAS[k].id])));
 function rollOffers() { return MERC.pool.map((arr, t) => { const ok = arr.map((o, k) => [o, k]).filter(([o]) => offerOk(o)), [, k] = ok[Math.random() * ok.length | 0] || [0, 0]; return { t, k, sold: false }; }); }
 function merchantDay() {      // chamado ao amanhecer
-  const m = GAME.merch; m.here = false; BASE.npcs = []; if (!GAME.tut) return;
+  const m = GAME.merch; m.here = false; BASE.npcs = []; if (!GAME.tut) return; if (NET.role === 'guest') return netMercKeep();      // coop: quem decide a visita e o anfitriao
   if (comDawn()) return;      // dia do evento da comunidade (guarda + mecanico): sem comerciante
   if (!m.start) { m.start = GAME.day; m.last = GAME.day; return; }
   if (Math.random() < (GAME.day - m.last >= MERC.gap ? MERC.chance : MERC.rara)) { m.here = true; m.last = GAME.day; m.offers = rollOffers(); GAME.afterFade = cutMerchant; }
@@ -3793,14 +3792,14 @@ function chaoGrupos() {      // itens do chao ao alcance, agrupados por tipo (ma
   return Object.values(g).sort((a, b) => a.k - b.k).slice(0, 8);
 }
 const chaoLinhas = G => G.map(e => `<button class="cgi" data-g="${e.id}"><img src="${iconURL(e.id)}"><span>${ITEM[e.id].n}${e.n > 1 ? ' ×' + e.n : ''}</span></button>`).join('');
-function chaoHTML() { const G = chaoGrupos(); return G.length ? `<div class="hd"><b>${T2('No chão', 'On the ground')}</b></div>${chaoLinhas(G)}` : ''; }
+function chaoHTML() { const G = chaoGrupos(); return G.length ? `<div class="hd"><b>${T2('No chão', 'On the ground')}</b></div><div class="cgl">${chaoLinhas(G)}</div>` : ''; }
 function chaoPegar(id) { const e = chaoGrupos().find(x => x.id === id); if (e) for (const d of e.L.slice()) takeGround(d); }
 function empilhar() {      // junta pilhas iguais soltas no chao (sem durabilidade) e organiza a mochila por nome
   const L = dropList(); let m = 0; BP.alfa = true;
   if (L) { const por = {}; for (const d of L.slice()) { if (d.id in DUR || gdist(player.x, player.y, d.x, d.y) > CHAO_R * IA) continue; const o = por[d.id]; if (!o) por[d.id] = d; else { o.n += d.n; L.splice(L.indexOf(d), 1); m++; } } }
   notify(m ? T2(`Pilhas do chão unidas (${m}) e mochila organizada`, `Ground piles merged (${m}) and backpack sorted`) : T2('Mochila organizada por nome', 'Backpack sorted by name'), 2);
 }
-document.head.insertAdjacentHTML('beforeend', '<style>#chaol{position:fixed;right:8px;top:42%;z-index:12;display:none;background:rgba(18,24,14,.82);border:1px solid #5d6b52;border-radius:6px;padding:4px 5px;font:calc(11px*var(--ui,1)) monospace;color:#e6ecdc;max-width:170px}#chaol .t{opacity:.7;font-size:.9em;margin-bottom:2px}#chaol button,#bchao button.cgi{background:#222b1d;border:1px solid #4a5740;color:#e6ecdc;border-radius:4px;padding:2px 4px;display:flex;align-items:center;gap:4px;width:100%;margin:2px 0;cursor:pointer;font:inherit;touch-action:manipulation}#chaol img{width:calc(18px*var(--ui,1));height:calc(18px*var(--ui,1));image-rendering:pixelated}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>#chaol{position:fixed;right:8px;top:calc(18% + 58px);max-height:26vh;overflow-y:auto;z-index:12;display:none;background:rgba(18,24,14,.82);border:1px solid #5d6b52;border-radius:6px;padding:4px 5px;font:calc(11px*var(--ui,1)) monospace;color:#e6ecdc;max-width:170px}#chaol .t{opacity:.7;font-size:.9em;margin-bottom:2px}#chaol button,#bchao button.cgi{background:#222b1d;border:1px solid #4a5740;color:#e6ecdc;border-radius:4px;padding:2px 4px;display:flex;align-items:center;gap:4px;width:100%;margin:2px 0;cursor:pointer;font:inherit;touch-action:manipulation}#chaol img{width:calc(18px*var(--ui,1));height:calc(18px*var(--ui,1));image-rendering:pixelated}</style>');
 document.body.insertAdjacentHTML('beforeend', '<div id="chaol"></div>'); $('chaol').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.g) { chaoPegar(b.dataset.g); CHAOUI.k = ''; } };
 const CHAOUI = { k: '', t: 0 };
 function chaoUI(dt) {      // janelinha com os itens ao alcance (fora de menus); atualiza so quando muda
@@ -3988,12 +3987,13 @@ function setMenu() {
 $('mInf').onclick = () => { GAME.inf = !GAME.inf; $('mInf').classList.toggle('on', GAME.inf); notify(GAME.inf ? 'Recursos infinitos: LIGADO (teste)' : 'Recursos infinitos: desligado', 3); };
 $('mHouse').onclick = () => openPanel('craft'); $('mChest').onclick = openChest; $('mSolda').onclick = () => openPanel('solda');
 $('mZoom').onclick = () => { VIEW.z = VIEW.z === 2 ? 3 : 2; updateCam(); };      // so zoom padrao (2x) e grande (3x)
-const startExp = (tipo) => !GAME.tut && TUT.step !== 'car' ? notify('Expedições liberam no passo da expedição do tutorial', 3) : (clkOn() ? !expHoraOk() : GAME.expUsed) ? (clkOn() ? notify(T2('Já anoiteceu — as expedições saem até 18:30', 'It is already night — expeditions leave until 18:30'), 3) : 0) : GAME.mapaOk && GAME.tut && tipo === undefined ? openMapSel() : cutDepart(() => { GAME.destinoTipo = tipo || null; GAME.state = 'EXP'; GAME.exps = (GAME.exps || 0) + 1; /* exps: expedicoes feitas (a 2a abre os guias) */ const viagem = clockTrip(); setScene(EXP); GAME.expToday = (GAME.expToday | 0) + 1; setMenu(); tutEvent('exp'); notify((viagem ? T2(`Viagem: ${viagem} min (${hhmm(GAME.clk)}). Volte ao carro antes das 18:30`, `Trip: ${viagem} min (${hhmm(GAME.clk)}). Be back at the car before 18:30`) : 'Expedição — colete e volte ao carro') + (penAtiva() ? T2(' · já é noite: penalidade ativa', ' · it is night: penalty on') : ''), 6); });      // sempre com a cutscene do Volga saindo
+let startExp = (tipo) => !GAME.tut && TUT.step !== 'car' ? notify('Expedições liberam no passo da expedição do tutorial', 3) : (clkOn() ? !expHoraOk() : GAME.expUsed) ? (clkOn() ? notify(T2('Já anoiteceu — as expedições saem até 18:30', 'It is already night — expeditions leave until 18:30'), 3) : 0) : GAME.mapaOk && GAME.tut && tipo === undefined ? openMapSel() : (netGoSend('exp', tipo), cutDepart(() => { GAME.destinoTipo = tipo || null; GAME.state = 'EXP'; GAME.exps = (GAME.exps || 0) + 1; /* exps: expedicoes feitas (a 2a abre os guias) */ const viagem = clockTrip(); setScene(EXP); GAME.expToday = (GAME.expToday | 0) + 1; setMenu(); tutEvent('exp'); notify((viagem ? T2(`Viagem: ${viagem} min (${hhmm(GAME.clk)}). Volte ao carro antes das 18:30`, `Trip: ${viagem} min (${hhmm(GAME.clk)}). Be back at the car before 18:30`) : 'Expedição — colete e volte ao carro') + (penAtiva() ? T2(' · já é noite: penalidade ativa', ' · it is night: penalty on') : ''), 6); }));      // sempre com a cutscene do Volga saindo
 $('mCar').onclick = () => startExp(); $('mTut').onclick = tutSkip;
 $('mAct').addEventListener('pointerdown', e => { e.preventDefault(); if (GAME.fade) return; if (CTX.kind === 'search') ACT.down = true; else if (CTX.run) CTX.run(); });      // busca = segurar; demais acoes = toque
 $('mAct2').addEventListener('pointerdown', e => { e.preventDefault(); if (GAME.fade || !CTX.alt) return; if (CTX.alt.kind === 'search') ACT.down = true; else CTX.alt.run(); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('mAct').addEventListener(ev, () => ACT.down = false);
-$('mBack').onclick = () => ROAD.on ? (ROAD.found && roadLeave()) : !GAME.tut && TUT.step === 'back' ? startRoad() : fadeTo(() => { GAME.state = 'DAY'; const viagem = clockTrip(); setScene(BASE); setMenu(); cutArriveBase(() => notify(clkOn() ? T2(`De volta à base (${hhmm(GAME.clk)})`, `Back at base (${hhmm(GAME.clk)})`) : 'Volta à base. Nova expedição só amanhã.', 5)); });
+const voltarBase = () => { if (GAME.fade) return; netGoSend('bk'); fadeTo(() => { GAME.state = 'DAY'; const viagem = clockTrip(); setScene(BASE); setMenu(); cutArriveBase(() => notify(clkOn() ? T2(`De volta à base (${hhmm(GAME.clk)})`, `Back at base (${hhmm(GAME.clk)})`) : 'Volta à base. Nova expedição só amanhã.', 5)); }); };
+$('mBack').onclick = () => ROAD.on ? (ROAD.found && roadLeave()) : !GAME.tut && TUT.step === 'back' ? startRoad() : voltarBase();
 $('mSkip').onclick = () => { if (clkOn()) { const m = minOf(GAME.clk); if (m >= CLKCFG.noiteFim && m < CLKCFG.fim) GAME.clk += CLKCFG.fim - m; GAME.hordeCyc = cycleOf(GAME.clk); } startNight(); };      // pular = ir direto para 18:30 (horda; tutorial: horda pequena)
 
 // ---- tela cheia (Android/desktop; iPhone: adicionar a tela de inicio) ----
@@ -4137,7 +4137,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>#title{position:fixed;inse
 #title button,#setov .bx button.big{font:600 19px ui-monospace,monospace;color:#f1f3e6;text-shadow:0 1px 0 rgba(0,0,0,.65);padding:14px 18px;touch-action:manipulation}#title .div{height:12px;margin:-2px 0 4px;background:center/auto 100% repeat-x}#title .foot{opacity:.55;font-size:11px;letter-spacing:1px;margin-top:2px}
 #setov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;place-items:center;z-index:41}#setov .col{display:flex;flex-direction:column;gap:10px;margin-top:10px}#setov .opt{display:flex;justify-content:space-between;align-items:center;background:#1d2418;border:1px solid #2f3a28;border-radius:10px;padding:8px 12px}
 #tui #btns{transform:scale(var(--bs,1));transform-origin:100% 100%}#tui #stick{transform:scale(var(--bs,1));transform-origin:0 100%}</style>`);
-document.body.insertAdjacentHTML('beforeend', '<div id="title"><div class="box"><h1>POSTO A3C</h1><div class="sub">APOCALIPSE ZUMBI</div><div class="div"></div><button id="tCont" class="pri"></button><button id="tPlay"></button><button id="tLang"></button><button id="tSet"></button><div class="foot" id="tFoot"></div></div></div><div id="setov"><div id="sbox" class="bx"></div></div>');
+document.body.insertAdjacentHTML('beforeend', '<div id="title"><div class="box"><h1>ApocalZ</h1><div class="sub">APOCALIPSE ZUMBI</div><div class="div"></div><button id="tCont" class="pri"></button><button id="tPlay"></button><button id="tLang"></button><button id="tSet"></button><div class="foot" id="tFoot"></div></div></div><div id="setov"><div id="sbox" class="bx"></div></div>');
 const okSave = d => d && d.v === 2;      // inventario v2: saves antigos (v1) sao ignorados
 const hasSave = () => okSave(store.get('posto_save'));
 function renderTitle() { $('tPlay').classList.toggle('pri', !hasSave()); $('tCont').textContent = tr('Continuar');      /* sem save: Jogar vira o botao principal */ $('tCont').style.display = hasSave() ? 'block' : 'none'; $('tPlay').textContent = tr('Jogar'); $('tLang').textContent = tr('Idioma') + ': ' + (SET.lang === 'en' ? 'English' : 'Português'); $('tFoot').textContent = tr('Sobreviva às hordas, cuide da base e explore em expedições.'); $('tSet').textContent = tr('Configurações'); if (typeof netUI === 'function') netUI(); }
@@ -4253,9 +4253,10 @@ function netWire(P, dc) {
   dc.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } netRecv(P, m); };
 }
 function netRecv(P, m) {
-  if (NET.role === 'host') { if (m.k === 'p') { if (!P.n) netSay(m.n + ' ' + tr('entrou na sala')); P.n = m.n; netPut(P.id, m); } else if (m.k === 'zd') netZHit(m); else netBHost(P, m); return; }
+  if (NET.role === 'host') { if (m.k === 'p') { if (!P.n) netSay(m.n + ' ' + tr('entrou na sala')); P.n = m.n; netPut(P.id, m); } else if (m.k === 'zd') netZHit(m); else if (m.k === 'go') netGoRecv(P, m); else netBHost(P, m); return; }
   if (m.k === 'hi') { NET.coopPend = true; NET.id = m.i; NET.salt = m.salt; GAME.salt = m.salt; NET.code = ''; NET.st = tr('Conectado'); netSay(tr('Conectado à sala de') + ' ' + m.n); netUI(); }
   else if (m.k === 'hurt') netHurtMe(m.v);
+  else if (m.k === 'go') netGoRecv(null, m);
   else if (m.k === 'base' || m.k === 'lk') netBGuest(m);
   else if (m.k === 'w') { const h0 = m.ps.find(q => q.i === 0); NET.hsc = h0 ? (h0.h ? null : h0.sc) : null; NET.hwave = !!m.hw; if (m.z && netMirror()) netZApply(m.z); netClockSync(m.c); const seen = {}; for (const q of m.ps) if (q.i !== NET.id) { seen[q.i] = 1; netPut(q.i, q); } for (const i in NET.rem) if (!seen[i]) delete NET.rem[i]; }
 }
@@ -4340,7 +4341,7 @@ function netBHost(P, m) {
   else if (m.k === 'bq') P.bh = null;      // amigo recarregou o save: reenviar a base
 }
 function netBTickHost() {      // manda a base so quando muda (ou para quem acabou de entrar)
-  const s = JSON.stringify({ up: UP, gen: GEN.left, bau: BAU.slots, day: GAME.day });
+  const s = JSON.stringify({ up: UP, gen: GEN.left, bau: BAU.slots, day: GAME.day, mc: GAME.merch.here ? { o: GAME.merch.offers, l: GAME.merch.last } : 0 });
   for (const p of NET.peers) if (p.ok && p.bh !== s && p.n) { p.bh = s; netSend(p, { k: 'base', ...JSON.parse(s) }); }
 }
 function netBDrop(P) { if (NETB.lock && NETB.lock.id === P.id) NETB.lock = null; }
@@ -4354,7 +4355,7 @@ function netBGuest(m) {
   NETB.hup = { ...m.up };
   if (NETB.pgenT <= CLK.t) GEN.left = m.gen; NETB.hgen = m.gen;
   if (!NETB.held && !bauOpen() && !netPanelOn()) BAU.slots = netCloneBau(m.bau);
-  GAME.day = m.day;
+  GAME.day = m.day; netMerc(m.mc);
   const da = (UP.alojamento || 0) - a0; if (da) { player.hpMax += 2 * da; player.hp = Math.min(player.hp, player.hpMax); }
   if (JSON.stringify(UP) !== u0) navDirty();
   if (typeof renderBau === 'function' && bauOpen()) renderBau();
@@ -4383,6 +4384,41 @@ function netCoopStart() {
   fadeTo(() => { if (sh()) Object.assign(NETB.own, t); else Object.assign(GAME, t); Object.assign(GAME, { expToday: 0, expUsed: false, state: 'DAY', wave: null }); player.hp = player.hpMax; setScene(BASE); setMenu(); notify(T2(`Coop: sem tutorial, começando no dia ${GAME.day}`, `Co-op: no tutorial, starting on day ${GAME.day}`), 4); }, () => 'Dia ' + GAME.day);
 }
 setInterval(() => { if (NET.coopPend && netOn() && netCoopSafe()) netCoopStart(); }, 250);
+
+/* --- 95_rede_go.js --- */
+/* ===== 95_rede_go.js — COOP SIMULTANEO: saida/volta da expedicao e visita do comerciante valem para todos da sala. 'go' = {a:'exp'|'bk', t:tipo}; o anfitriao repassa. O comerciante e sorteado so pelo anfitriao (vai na mensagem 'base': mc). Relogio/clima/dia-noite: netClockSync (95_rede_z). ===== */
+function netGoSend(a, t) {
+  if (!netOn() || NET.noEcho) return; const m = { k: 'go', a, t: t || 0 };
+  if (NET.role === 'host') { for (const p of NET.peers) if (p.ok) netSend(p, m); } else if (NET.host && NET.host.ok) netSend(NET.host, m);
+}
+function netGoRecv(P, m) {
+  if (NET.role === 'host') for (const p of NET.peers) if (p.ok && p !== P) netSend(p, m);      // repassa aos outros
+  NET.goPend = { a: m.a, t: m.t || null, at: CLK.t };
+}
+function netGoRun() {
+  const g = NET.goPend; if (!g) return; if (!netOn() || CLK.t - g.at > 25) { NET.goPend = null; return; }
+  if (GAME.title || GAME.fade || CUT.on || ROAD.on || TK.on || GAME.over) return;      // espera acabar cutscene/fade
+  const quer = g.a === 'exp' ? S === BASE && GAME.state === 'DAY' : (S === EXP || S === INT) && GAME.state === 'EXP';
+  if (!quer) { NET.goPend = null; return; }
+  NET.goPend = null;
+  try { closePanel(); closeBau(); if (bagOpen()) closeBag(); if (TRD.open) closeTrade(); if (DLG.open) dlgNext(); if (setOpen()) closeSet(); } catch (e) {}
+  GAME.ui = false; NET.noEcho = true;
+  try { g.a === 'exp' ? startExp(g.t) : voltarBase(); } finally { NET.noEcho = false; }
+}
+setInterval(() => { netGoRun(); if (NET.role === 'guest' && NET.mc && S === BASE && !GAME.fade && !CUT.on && !GAME.title) netMercSync(); }, 200);
+// ---- comerciante: o amigo so segue o anfitriao ----
+function netMerc(mc) { if (mc === undefined) return; NET.mc = mc || null; netMercSync(); }      // chamado a cada mensagem 'base'
+function netMercSync() {      // o amigo mostra a visita enquanto o anfitriao a mantem (e e dia, na base)
+  if (NET.role !== 'guest') return; const mc = NET.mc, M = GAME.merch;
+  if (!mc) { if (M.here) merchLeave(); return; }
+  if (M.here || GAME.state !== 'DAY' || !GAME.tut) return;
+  Object.assign(M, { here: true, last: mc.l, offers: mc.o, start: M.start || GAME.day }); netMercChega();
+}
+function netMercKeep() { const mc = NET.mc, M = GAME.merch; if (mc) { Object.assign(M, { here: true, last: mc.l, offers: mc.o, start: M.start || GAME.day }); GAME.afterFade = cutMerchant; } }      // meu amanhecer: reaplica a visita que o anfitriao ja anunciou
+function netMercChega() {
+  if (S !== BASE) return merchSync();
+  if (GAME.fade) GAME.afterFade = cutMerchant; else if (GAME.state === 'DAY' && !GAME.ui && !CUT.on && !GAME.title) cutMerchant(); else merchSync();
+}
 
 /* --- 95_rede_sala.js --- */
 /* ===== 95_rede_sala.js — SALA POR CODIGO CURTO: o anfitriao recebe um codigo (ex.: 7KQ2M); o amigo digita e entra, sem trocar convite/resposta.
@@ -4554,7 +4590,7 @@ function netUI() {
   on('nJoin', () => netJoin($('nIn').value)); on('nAcc', () => netAccept($('nIn').value)); on('nInv', () => netInvite());
   on('nEnd', () => { netLeave(); netUI(); });
   on('nCopy', () => copia(NET.code, 'nCopy')); on('nShare', () => navigator.share({ text: NET.code }).catch(() => {}));
-  on('nCopyS', () => copia(NET.sala, 'nCopyS')); on('nShareS', () => navigator.share({ text: `Posto A3C — ${tr('código da sala')}: ${NET.sala}\n${location.href.split('?')[0]}` }).catch(() => {}));
+  on('nCopyS', () => copia(NET.sala, 'nCopyS')); on('nShareS', () => navigator.share({ text: `ApocalZ — ${tr('código da sala')}: ${NET.sala}\n${location.href.split('?')[0]}` }).catch(() => {}));
 }
 $('tNet').onclick = netOpen;
 document.addEventListener('click', e => { if (e.target && e.target.id === 'sNet') { closeSet(); netOpen(); } });      // botao em Configuracoes (renderSet)
@@ -4565,7 +4601,7 @@ netUI();
    O ANFITRIAO simula os zumbis da cena dele (IA, hordas, ataques). Amigos na MESMA cena viram "espelho": recebem os zumbis (posicao, vida, tipo) e nao rodam IA nem spawn.
    Dano dos amigos (tiro, machado, fogo...) = diferenca de vida local -> mensagem 'zd' -> anfitriao aplica. Quem abate fica com o saque. Zumbi atacando amigo -> 'hurt' -> dano no aparelho dele.
    Amigo em OUTRA cena simula a propria (como solo). Relogio: quem esta junto do anfitriao segue a hora dele ===== */
-const NETZ = { ids: 0, dead: {}, clkTol: 20 };      // clkTol: minutos de diferenca tolerados antes de acertar o relogio do amigo
+const NETZ = { ids: 0, dead: {}, clkTol: 3, clkK: .2 };      // clkTol: minutos de diferenca acima dos quais o relogio do amigo salta; abaixo, converge (clkK por pacote)
 const netMirror = () => NET.role === 'guest' && !!NET.host && NET.host.ok && NET.hsc != null && NET.hsc === netScene();
 
 // ---- ANFITRIAO: alvos dos zumbis = eu + amigos visiveis na minha cena (posicao recebida, nao a suavizada) ----
@@ -4618,7 +4654,7 @@ function netHurtMe(v) {      // mordida vinda do anfitriao: mesmas regras do dan
   if (player.hurt > 0 || player.hp <= 0 || GAME.over) return;
   player.hp -= v * (1 - defTotal()) * penDano() * danoBeb(); player.hurt = .8; if (player.hp <= 0) die();
 }
-function netClockSync(c) { if (c == null || !clkOn() || !netMirror()) return; if (Math.abs(GAME.clk - c) > NETZ.clkTol) GAME.clk = c; }
+function netClockSync(c) { if (c == null || !clkOn() || NET.role !== 'guest') return; const d = c - GAME.clk; if (Math.abs(d) > NETZ.clkTol) GAME.clk = c; else GAME.clk += d * NETZ.clkK; }      // relogio (e portanto clima e dia/noite) igual ao do anfitriao em qualquer cena: acerto suave a cada pacote
 
 /* --- 96_debug.js --- */
 /* ===== 96_debug.js — botao 🐞 do menu: abre/fecha uma lista de atalhos de depuracao. Para novos atalhos, acrescente em DEBUG_ACTIONS: [rotulo, fn]. ===== */
@@ -4639,7 +4675,7 @@ const DEBUG_ACTIONS = [
     else notify('Use na base (de dia) ou dentro da comunidade', 3);
   }],
   ['🔧 Materiais do tanque (planta, solda e itens)', () => { MISSAO_TANQUE.ativa = true; UP.solda = Math.max(1, UP.solda); GAME.plantas.tanque = true; Object.assign(BAG, TANQUE_REQ); notify('Materiais, planta e solda liberados (debug)', 3); }],
-  [() => `🧱 Colisões: ${DEBUG.on ? 'LIGADO' : 'desligado'}`, () => { DEBUG.on = !DEBUG.on; }],      // mostra as caixas de colisao (F1 / botao D)
+  [() => `🧱 Colisões: ${DEBUG.on ? 'LIGADO' : 'desligado'}`, () => { DEBUG.on = !DEBUG.on; }],      // mostra as caixas de colisao (F1)
   [() => `∞ Recursos infinitos: ${GAME.inf ? 'LIGADO' : 'desligado'}`, () => $('mInf').click()],
   ['📘 Desbloquear todas as plantas', () => { for (const p of Object.values(PLANTAS)) GAME.plantas[p.id] = true; notify('Todas as plantas estudadas (debug)', 2.5); }],
   ['🗺 Liberar o mapa de regiões', () => { GAME.mapaOk = true; notify('Mapa liberado (debug): Sair em expedição abre o mapa', 3); }],
@@ -4659,6 +4695,20 @@ const jumpClk = (h, m = 0) => { if (!clkOn()) return notify('O relógio só roda
 DEBUG_ACTIONS.push(['🕐 Relógio +1 hora', () => { if (!clkOn()) return notify('O relógio só roda depois do tutorial', 2.5); GAME.clk += 60; notify('Hora: ' + hhmm(GAME.clk), 2); }], ['🌆 Relógio → 17:25 (anoitecer)', () => jumpClk(17, 25)], ['🌙 Relógio → 18:25 (horda/noite)', () => jumpClk(18, 25)], ['🌅 Relógio → 05:55 (amanhecer)', () => jumpClk(5, 55)]);
 
 DEBUG_ACTIONS.push(['☁ Clima: automático', () => { CLIMA.forcado = null; notify('Clima automático', 2); }], ['🌫 Clima: neblina leve', () => { CLIMA.forcado = 'neblina'; }], ['🌫 Clima: neblina densa', () => { CLIMA.forcado = 'neblina_densa'; }], ['🌧 Clima: chuva', () => { CLIMA.forcado = 'chuva'; }], ['☀ Clima: limpo', () => { CLIMA.forcado = 'limpo'; }]);
+
+/* --- 96_menu.js --- */
+/* ===== 96_menu.js — menu inicial com scroll + botao Tela cheia (titulo e jogo: abaixo do botao de depuracao). ===== */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#title{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;place-items:start center}#title .box{margin:auto 0;padding-top:12px;padding-bottom:12px}
+#setov{overflow-y:auto;overscroll-behavior:contain}#setov #sbox{max-height:92vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#netov,#netbox{overscroll-behavior:contain}#netbox{max-height:92vh;overflow-y:auto;touch-action:pan-y}
+body.dbg #menu #mFull{position:fixed;top:calc(8px + env(safe-area-inset-top,0px) + var(--us,1)*49px);right:calc(8px + env(safe-area-inset-right,0px))}
+body.dbg #dbgList{top:calc(64px + var(--us,1)*49px + env(safe-area-inset-top,0px))}
+</style>`);
+if (typeof DEBUG_UI !== 'undefined' && DEBUG_UI) document.body.classList.add('dbg');
+$('tSet').insertAdjacentHTML('beforebegin', '<button id="tFull"></button>'); $('tFull').onclick = toggleFS;
+Object.assign(EN, { 'Tela cheia': 'Fullscreen' });
+const _renderTitle96 = renderTitle; renderTitle = function () { _renderTitle96(); $('tFull').textContent = tr('Tela cheia'); };
 
 /* --- 97_skin.js --- */
 /* ===== 97_skin.js — KIT DE INTERFACE em CSS (ui_pacote1..4; tools/gen_ui.py -> assets/ui, IMGSRC['ui_<nome>']): molduras de 9 fatias nas janelas (border-image), botoes/abas/slots/fichas/chips com estados,
