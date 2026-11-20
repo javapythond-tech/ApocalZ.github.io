@@ -4386,71 +4386,111 @@ setInterval(() => { if (NET.coopPend && netOn() && netCoopSafe()) netCoopStart()
 
 /* --- 95_rede_sala.js --- */
 /* ===== 95_rede_sala.js — SALA POR CODIGO CURTO: o anfitriao recebe um codigo (ex.: 7KQ2M); o amigo digita e entra, sem trocar convite/resposta.
-   Sinalizacao (so as "apresentacoes" WebRTC) pelo servidor PUBLICO e gratuito do PeerJS (sem conta), via WebSocket; depois o jogo e direto entre os aparelhos.
-   Payloads proprios do jogo (o servidor so repassa). Sem trickle: SDP com os candidatos ja juntos. Convite manual (95_rede.js) fica como reserva.
-   Teste local: ?sig=ws://127.0.0.1:9000/peerjs (tools/sinal_local.py imita o servidor) ===== */
-const NET_SIG = { url: new URLSearchParams(location.search).get('sig') || 'wss://0.peerjs.com:443/peerjs', key: 'peerjs', pre: 'posto-a3c-', abc: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', len: 5, espera: 12000 };
+   Sinalizacao (so as "apresentacoes" WebRTC) por VARIOS servidores publicos gratuitos ao mesmo tempo, sem conta: PeerJS (0.peerjs.com) e trackers WebTorrent.
+   Vale o primeiro que responder; depois o jogo e direto entre os aparelhos. O anfitriao ignora a mesma oferta repetida (gid). Sem trickle: SDP com os candidatos.
+   NET.sigs = estado de cada servidor (mostrado na janela). Convite manual (95_rede.js) fica como reserva.
+   Teste local: ?sig=ws://127.0.0.1:P/peerjs&trk=ws://127.0.0.1:P/announce (tools/sinal_local.py imita os dois; sig= ou trk= vazio desliga) ===== */
+const NET_Q = new URLSearchParams(location.search);
+const NET_SIG = { peer: NET_Q.get('sig') ?? 'wss://0.peerjs.com:443/peerjs', key: 'peerjs',
+  trk: (NET_Q.get('trk') ?? 'wss://tracker.openwebtorrent.com,wss://tracker.webtorrent.dev,wss://tracker.files.fm:7073/announce').split(',').filter(Boolean),
+  pre: 'posto-a3c-', abc: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', len: 5, espera: 15000, conecta: 8000 };
 const netCodigo = () => Array.from({ length: NET_SIG.len }, () => NET_SIG.abc[Math.random() * NET_SIG.abc.length | 0]).join('');
 const netLimpa = c => { const u = String(c || '').toUpperCase(), m = u.match(/(?:^|[^A-Z0-9])([A-HJKMNP-Z2-9]{5})(?![A-Z0-9])/); return m ? m[1] : u.replace(/[^A-Z0-9]/g, '').slice(0, 8); };      // aceita so o codigo ou a mensagem inteira compartilhada
-// abre o WebSocket com o id pedido; resolve quando o servidor manda OPEN
-function netSigAbre(id, onMsg) {
-  return new Promise((ok, no) => {
-    let ws; try { ws = new WebSocket(`${NET_SIG.url}?key=${NET_SIG.key}&id=${encodeURIComponent(id)}&token=${Math.random().toString(36).slice(2)}`); } catch (e) { return no(new Error('sig')); }
-    const t = setTimeout(() => { try { ws.close(); } catch (e) {} no(new Error('sig')); }, 8000);
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; }
-      if (m.type === 'OPEN') { clearTimeout(t); ws.hb = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"HEARTBEAT"}'); }, 5000); ok(ws); }
-      else if (m.type === 'ID-TAKEN') { clearTimeout(t); ws.close(); no(new Error('taken')); }
-      else if (m.type === 'ERROR') { clearTimeout(t); ws.close(); no(new Error('sig')); }
-      else onMsg(m); };
-    ws.onerror = () => { clearTimeout(t); no(new Error('sig')); };
-    ws.onclose = () => { clearInterval(ws.hb); if (NET.ws === ws) { NET.ws = null; if (NET.role === 'host' && NET.sala) setTimeout(netSalaReabre, 3000); } };      // anfitriao: reabre a sala se o servidor cair
-  });
+const netPid = () => '-A3C01-' + Array.from({ length: 13 }, () => NET_SIG.abc[Math.random() * NET_SIG.abc.length | 0]).join('');      // 20 caracteres (peer_id/offer_id dos trackers)
+async function netIH(c) { const b = new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(NET_SIG.pre + c))); let s = ''; for (const x of b) s += String.fromCharCode(x); return s; }      // info_hash da sala (20 bytes)
+const netTrkNome = u => { try { return new URL(u.replace(/^ws/, 'http')).hostname.replace(/^tracker\./, '').split('.')[0]; } catch (e) { return 'tracker'; } };
+const netWsEnvia = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+// WebSocket com prazo para conectar; onClose recebe se chegou a abrir
+function netWs(url, onMsg, onOpen, onClose) {
+  let ws, aberto = false; try { ws = new WebSocket(url); } catch (e) { setTimeout(() => onClose(false), 0); return null; }
+  const t = setTimeout(() => { if (!aberto) try { ws.close(); } catch (e) {} }, NET_SIG.conecta);
+  ws.onopen = () => { aberto = true; clearTimeout(t); onOpen(ws); };
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } onMsg(m, ws); };
+  ws.onclose = () => { clearTimeout(t); clearInterval(ws.hb); onClose(aberto); };
+  return ws;
 }
-const netSigEnvia = (ws, type, dst, payload) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type, dst, payload })); };
-function netSigFecha() { const w = NET.ws; NET.ws = null; if (w) { clearInterval(w.hb); try { w.close(); } catch (e) {} } }
-const netSigErro = e => e.message === 'sig' ? tr('Servidor de salas indisponível: use o convite manual') : e.message;
+const netSigMuda = (s, st) => { if (s.st !== st) { s.st = st; netUI(); } };
+function netSigFecha() { for (const s of NET.sigs || []) { s.vivo = false; try { s.ws && s.ws.close(); } catch (e) {} } NET.sigs = []; }
+const netSigTxt = () => (NET.sigs || []).map(s => `${s.nome}: ${tr(s.st)}`).join(' · ');
 
-// ---- ANFITRIAO: abre a sala com um codigo novo e atende quem chegar ----
-async function netHostSala() {
-  netHost(); NET.err = ''; NET.st = tr('Abrindo sala…'); netUI();
-  for (let i = 0; i < 4; i++) {
-    const c = netCodigo();
-    try { NET.ws = await netSigAbre(NET_SIG.pre + c, netSalaMsg); NET.sala = c; NET.st = tr('Sala aberta'); return netUI(); }
-    catch (e) { if (e.message !== 'taken') { NET.err = netSigErro(e); NET.st = tr('Sala aberta'); return netUI(); } }
-  }
+// ---- ANFITRIAO: escuta em todos os servidores; a mesma oferta (gid) vinda por varios vira UMA conexao ----
+const NET_OF = {};
+async function netSalaOferta(gid, sdp, reply) {
+  if (NET.role !== 'host' || !gid || !sdp) return;
+  let o = NET_OF[gid]; if (!o) { o = NET_OF[gid] = netSalaResponde(sdp); setTimeout(() => delete NET_OF[gid], 60000); }
+  try { reply(await o); } catch (e) {}
 }
-async function netSalaReabre() { if (NET.role !== 'host' || !NET.sala || NET.ws) return; try { NET.ws = await netSigAbre(NET_SIG.pre + NET.sala, netSalaMsg); } catch (e) { setTimeout(netSalaReabre, 5000); } }
-async function netSalaMsg(m) {
-  if (m.type !== 'OFFER' || NET.role !== 'host' || !m.payload || !m.payload.sdp) return;
-  const ws = NET.ws, src = m.src;
-  if (NET.peers.filter(p => p.ok || p.auto).length >= NET_MAX - 1) return netSigEnvia(ws, 'ANSWER', src, { full: 1 });
+async function netSalaResponde(sdp) {
+  if (NET.peers.filter(p => p.ok || p.auto).length >= NET_MAX - 1) return { full: 1 };
   const id = [1, 2, 3].find(i => !NET.peers.some(p => p.id === i)), pc = new RTCPeerConnection(NET_ICE), P = { id, pc, dc: null, ok: false, n: '', auto: true };
   NET.peers.push(P); netWatch(P); pc.ondatachannel = e => { P.dc = e.channel; netWire(P, e.channel); };
-  try {
-    await pc.setRemoteDescription({ type: 'offer', sdp: m.payload.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await netGather(pc);
-    netSigEnvia(ws, 'ANSWER', src, { sdp: pc.localDescription.sdp });
-    setTimeout(() => { if (!P.ok && !P.dead) netDrop(P); }, 20000);      // nao completou: libera a vaga
-  } catch (e) { netDrop(P); }
+  try { await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(await pc.createAnswer()); await netGather(pc); }
+  catch (e) { netDrop(P); throw e; }
+  setTimeout(() => { if (!P.ok && !P.dead) netDrop(P); }, 25000);      // nao completou: libera a vaga
+  return { sdp: pc.localDescription.sdp };
+}
+function netSigPeerHost(c) {
+  const s = { nome: 'PeerJS', st: 'conectando', vivo: true, tok: Math.random().toString(36).slice(2) };
+  const abre = () => { s.ws = netWs(`${NET_SIG.peer}?key=${NET_SIG.key}&id=${NET_SIG.pre + c}&token=${s.tok}`, (m, ws) => {
+      if (m.type === 'OPEN') netSigMuda(s, 'ok');
+      else if (m.type === 'ID-TAKEN' || m.type === 'ERROR') { netSigMuda(s, 'falhou'); s.vivo = false; ws.close(); }
+      else if (m.type === 'OFFER' && m.payload) netSalaOferta(m.payload.gid || m.src, m.payload.sdp, a => netWsEnvia(ws, { type: 'ANSWER', dst: m.src, payload: a }));
+    }, ws => { ws.hb = setInterval(() => netWsEnvia(ws, { type: 'HEARTBEAT' }), 5000); },
+    () => { netSigMuda(s, s.st === 'ok' ? 'caiu' : 'falhou'); if (s.vivo && NET.role === 'host') setTimeout(() => { if (s.vivo && NET.role === 'host') abre(); }, 4000); }); };
+  abre(); return s;
+}
+function netSigTrkHost(url, c) {
+  const s = { nome: netTrkNome(url), st: 'conectando', vivo: true }, pid = netPid();
+  const abre = async () => { const ih = await netIH(c);
+    const anuncia = ws => netWsEnvia(ws, { action: 'announce', info_hash: ih, peer_id: pid, numwant: 0, uploaded: 0, downloaded: 0, left: 0, event: 'started', offers: [] });
+    s.ws = netWs(url, (m, ws) => {
+      if (m.action !== 'announce' || m.info_hash !== ih || !m.offer || m.peer_id === pid) return;
+      netSalaOferta(m.offer.gid || m.offer_id, m.offer.sdp, a => netWsEnvia(ws, { action: 'announce', info_hash: ih, peer_id: pid, to_peer_id: m.peer_id, offer_id: m.offer_id, answer: { type: 'answer', sdp: a.sdp || '', full: a.full ? 1 : 0 } }));
+    }, ws => { netSigMuda(s, 'ok'); anuncia(ws); ws.hb = setInterval(() => anuncia(ws), 30000); },
+    () => { netSigMuda(s, s.st === 'ok' ? 'caiu' : 'falhou'); if (s.vivo && NET.role === 'host') setTimeout(() => { if (s.vivo && NET.role === 'host') abre(); }, 5000); }); };
+  abre(); return s;
+}
+async function netHostSala() {
+  netHost(); netSigFecha(); NET.err = ''; NET.diag = ''; NET.st = tr('Abrindo sala…'); const c = netCodigo(); NET.sala = c;
+  if (NET_SIG.peer) NET.sigs.push(netSigPeerHost(c));
+  for (const u of NET_SIG.trk) NET.sigs.push(netSigTrkHost(u, c));
+  netUI();
+  const t0 = performance.now(); while (performance.now() - t0 < NET_SIG.conecta + 500 && NET.role === 'host' && NET.sala === c && NET.sigs.some(s => s.st === 'conectando') && !NET.sigs.some(s => s.st === 'ok')) await new Promise(r => setTimeout(r, 150));
+  if (NET.role !== 'host' || NET.sala !== c) return;
+  if (!NET.sigs.some(s => s.st === 'ok')) { NET.err = tr('Servidor de salas indisponível: use o convite manual'); NET.sala = ''; netSigFecha(); }
+  NET.st = tr('Sala aberta'); netUI();
 }
 
-// ---- AMIGO: digita o codigo e entra ----
+// ---- AMIGO: manda a mesma oferta por todos os servidores; usa a primeira resposta ----
 async function netEntrarSala(codigo) {
-  const c = netLimpa(codigo); NET.err = '';
+  const c = netLimpa(codigo); NET.err = ''; NET.diag = '';
   if (c.length < 4) { NET.err = tr('Digite o código da sala'); return netUI(); }
   netLeave(true); NET.role = 'guest'; NET.st = tr('Procurando a sala…'); NET.view = 'main'; netUI();
   const pc = new RTCPeerConnection(NET_ICE), H = { id: 0, pc, dc: pc.createDataChannel('a3c'), ok: false, n: '' }; NET.host = H; netWire(H, H.dc); netWatch(H);
-  let resp; const veio = new Promise(r => { resp = r; });
   try {
-    NET.ws = await netSigAbre(NET_SIG.pre + 'g' + netCodigo() + netCodigo(), m => { if (m.src === NET_SIG.pre + c && (m.type === 'ANSWER' || m.type === 'EXPIRE')) resp(m); });
     await pc.setLocalDescription(await pc.createOffer()); await netGather(pc);
-    netSigEnvia(NET.ws, 'OFFER', NET_SIG.pre + c, { sdp: pc.localDescription.sdp });
-    const m = await Promise.race([veio, new Promise(r => setTimeout(() => r({ type: 'EXPIRE' }), NET_SIG.espera))]);
-    if (m.type === 'EXPIRE') throw new Error(tr('Sala não encontrada: confira o código'));
-    if (m.payload && m.payload.full) throw new Error(tr('Sala cheia (4 jogadores)'));
-    await pc.setRemoteDescription({ type: 'answer', sdp: m.payload.sdp }); NET.st = tr('Conectando…'); netUI();
+    const gid = netPid(), sdp = pc.localDescription.sdp, ih = await netIH(c); let fim; const veio = new Promise(r => { fim = r; });
+    const pronto = () => { if (NET.sigs.length && NET.sigs.every(s => s.st === 'falhou' || s.st === 'sem sala')) fim({ nada: 1 }); };
+    if (NET_SIG.peer) { const s = { nome: 'PeerJS', st: 'conectando' }; NET.sigs.push(s);
+      s.ws = netWs(`${NET_SIG.peer}?key=${NET_SIG.key}&id=${NET_SIG.pre}g${netCodigo()}${netCodigo()}&token=${Math.random().toString(36).slice(2)}`, (m, ws) => {
+        if (m.type === 'OPEN') { netSigMuda(s, 'ok'); netWsEnvia(ws, { type: 'OFFER', dst: NET_SIG.pre + c, payload: { sdp, gid } }); }
+        else if (m.src === NET_SIG.pre + c && m.type === 'ANSWER') fim(m.payload || {});
+        else if (m.src === NET_SIG.pre + c && m.type === 'EXPIRE') { netSigMuda(s, 'sem sala'); pronto(); }
+        else if (m.type === 'ERROR' || m.type === 'ID-TAKEN') { netSigMuda(s, 'falhou'); pronto(); }
+      }, ws => { ws.hb = setInterval(() => netWsEnvia(ws, { type: 'HEARTBEAT' }), 5000); }, () => { if (s.st === 'conectando') { netSigMuda(s, 'falhou'); pronto(); } }); }
+    for (const u of NET_SIG.trk) { const s = { nome: netTrkNome(u), st: 'conectando' }, pid = netPid(); NET.sigs.push(s);
+      s.ws = netWs(u, m => { if (m.action === 'announce' && m.info_hash === ih && m.answer && String(m.offer_id).slice(0, 18) === gid.slice(0, 18)) fim({ sdp: m.answer.sdp, full: m.answer.full }); },
+        ws => { netSigMuda(s, 'ok'); netWsEnvia(ws, { action: 'announce', info_hash: ih, peer_id: pid, numwant: 5, uploaded: 0, downloaded: 0, left: 0, event: 'started', offers: Array.from({ length: 5 }, (_, i) => ({ offer: { type: 'offer', sdp, gid }, offer_id: gid.slice(0, 18) + String(i).padStart(2, '0') })) }); },      // 5 copias: o tracker entrega cada uma a um par sorteado (pode haver outros amigos na sala)
+        () => { if (s.st === 'conectando') { netSigMuda(s, 'falhou'); pronto(); } }); }
+    pronto();
+    const m = await Promise.race([veio, new Promise(r => setTimeout(() => r({ nada: 1 }), NET_SIG.espera))]);
+    if (m.nada) throw new Error(NET.sigs.every(s => s.st === 'falhou') ? tr('Servidor de salas indisponível: use o convite manual') : tr('Sala não encontrada: confira o código'));
+    if (m.full) throw new Error(tr('Sala cheia (4 jogadores)'));
+    if (!m.sdp) throw new Error(tr('Sala não encontrada: confira o código'));
+    await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); NET.st = tr('Conectando…'); netUI();
     setTimeout(() => { if (NET.host === H && !H.ok) { const er = tr('Não conectou: rede bloqueia ligação direta (tente outra rede/Wi-Fi)'); netLeave(true); NET.err = er; netUI(); } }, 20000);
-  } catch (e) { const er = netSigErro(e); netLeave(true); NET.err = er; netUI(); return; }
-  netSigFecha();      // amigo ja tem a resposta: o servidor de salas nao e mais necessario
+  } catch (e) { const diag = netSigTxt(); netLeave(true); NET.err = e.message; NET.diag = diag; netUI(); return; }
+  NET.diag = netSigTxt(); netSigFecha();      // amigo ja tem a resposta: os servidores de salas nao sao mais necessarios
   netUI();
 }
 
@@ -4465,13 +4505,13 @@ Object.assign(EN, { 'Multijogador': 'Multiplayer', 'Jogador': 'Player', 'Seu nom
   'Não conectou: rede bloqueia ligação direta (tente outra rede/Wi-Fi)': 'Could not connect: network blocks direct links (try another network/Wi-Fi)', 'entrou na sala': 'joined the room', 'saiu': 'left',
   'A conexão com o anfitrião caiu': 'Lost connection to the host', 'Conectado à sala de': 'Connected to the room of', 'Você': 'You', 'anfitrião': 'host', 'Voltar': 'Back',
   'Você é o servidor: a sala existe enquanto este jogo estiver aberto.': 'You are the server: the room exists while this game stays open.', 'Cada amigo precisa de um convite próprio.': 'Each friend needs their own invite.',
-  'Aguardando o anfitrião colar a resposta…': 'Waiting for the host to paste the reply…', 'Este navegador não suporta multijogador': 'This browser does not support multiplayer', 'Entrar com código': 'Join with code', 'Código da sala': 'Room code', 'Entrar': 'Join', 'Convite manual': 'Manual invite', 'Hospedar (manual)': 'Host (manual)', 'Colar convite': 'Paste invite', 'Copiar código': 'Copy code', 'código da sala': 'room code', 'Código da sala (os amigos tocam em Entrar com código):': 'Room code (friends tap Join with code):', 'Convite manual: sem servidor de salas, trocando dois códigos longos pelo WhatsApp.': 'Manual invite: no room server, swapping two long codes over chat.', 'Abrindo sala…': 'Opening room…', 'Procurando a sala…': 'Looking for the room…', 'Sala não encontrada: confira o código': 'Room not found: check the code', 'Digite o código da sala': 'Type the room code', 'Servidor de salas indisponível: use o convite manual': 'Room server unavailable: use the manual invite', 'No coop não há tutorial: o jogo começa no dia 3.': 'Co-op has no tutorial: the game starts on day 3.', 'Multijogador bloqueado aqui: abra o jogo pelo site ou pelo servidor local': 'Multiplayer is blocked here: open the game from the website or the local server' });
+  'Aguardando o anfitrião colar a resposta…': 'Waiting for the host to paste the reply…', 'Este navegador não suporta multijogador': 'This browser does not support multiplayer', 'Entrar com código': 'Join with code', 'Servidores': 'Servers', 'conectando': 'connecting', 'falhou': 'failed', 'sem sala': 'no room', 'caiu': 'dropped', 'Código da sala': 'Room code', 'Entrar': 'Join', 'Convite manual': 'Manual invite', 'Hospedar (manual)': 'Host (manual)', 'Colar convite': 'Paste invite', 'Copiar código': 'Copy code', 'código da sala': 'room code', 'Código da sala (os amigos tocam em Entrar com código):': 'Room code (friends tap Join with code):', 'Convite manual: sem servidor de salas, trocando dois códigos longos pelo WhatsApp.': 'Manual invite: no room server, swapping two long codes over chat.', 'Abrindo sala…': 'Opening room…', 'Procurando a sala…': 'Looking for the room…', 'Sala não encontrada: confira o código': 'Room not found: check the code', 'Digite o código da sala': 'Type the room code', 'Servidor de salas indisponível: use o convite manual': 'Room server unavailable: use the manual invite', 'No coop não há tutorial: o jogo começa no dia 3.': 'Co-op has no tutorial: the game starts on day 3.', 'Multijogador bloqueado aqui: abra o jogo pelo site ou pelo servidor local': 'Multiplayer is blocked here: open the game from the website or the local server' });
 document.head.insertAdjacentHTML('beforeend', `<style>#netov{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(4,6,4,.72);font-family:ui-monospace,monospace;color:#e6ecdc}
 #netbox{width:min(92vw,520px);max-height:92vh;overflow:auto;background:#1c2218;border:3px solid #4a3d26;box-shadow:0 0 0 2px #000,0 8px 30px #000;padding:14px 16px;display:flex;flex-direction:column;gap:9px}
 #netbox h2{margin:0;font-size:20px;color:#e8d9a8;display:flex;justify-content:space-between;align-items:center}#netbox small{opacity:.7;line-height:1.35}#netbox .row{display:flex;gap:8px;flex-wrap:wrap}
 #netbox button{font:600 15px ui-monospace,monospace;color:#f1f3e6;background:#5a4528;border:2px solid #2a1f10;padding:9px 12px;flex:1;touch-action:manipulation}#netbox button.sec{background:#3a3a30;flex:0 0 auto}
 #netbox input,#netbox textarea{font:13px ui-monospace,monospace;background:#0e110c;color:#d9f0c8;border:2px solid #3a4a30;padding:7px;width:100%;box-sizing:border-box}#netbox textarea{height:62px;resize:none;word-break:break-all}
-#netbox .err{color:#ff8a6a}#netbox .cod{font:700 26px ui-monospace,monospace;letter-spacing:6px;text-align:center;text-transform:uppercase}#netbox div.cod.big{font-size:40px;color:#ffd36b;background:#0e110c;border:2px solid #4a3d26;padding:8px;user-select:all}#netbox .pl{display:flex;gap:6px;flex-wrap:wrap}#netbox .pl span{padding:3px 8px;background:#0e110c;border:1px solid #3a4a30}</style>`);
+#netbox .err{color:#ff8a6a}#netbox .diag{opacity:.55;font-size:11px}#netbox .cod{font:700 26px ui-monospace,monospace;letter-spacing:6px;text-align:center;text-transform:uppercase}#netbox div.cod.big{font-size:40px;color:#ffd36b;background:#0e110c;border:2px solid #4a3d26;padding:8px;user-select:all}#netbox .pl{display:flex;gap:6px;flex-wrap:wrap}#netbox .pl span{padding:3px 8px;background:#0e110c;border:1px solid #3a4a30}</style>`);
 document.body.insertAdjacentHTML('beforeend', '<div id="netov"><div id="netbox"></div></div>');
 $('tSet').insertAdjacentHTML('beforebegin', '<button id="tNet"></button>');
 const netUIOpen = () => $('netov').style.display === 'grid';
@@ -4502,6 +4542,7 @@ function netUI() {
     h += `<div class="row">${B('nEnd', tr('Sair da sala'), 'sec')}</div>`;
   }
   if (NET.st) h += `<small>${esc(NET.st)}</small>`; if (NET.err) h += `<small class="err">${esc(NET.err)}</small>`;
+  const dg = NET.sigs && NET.sigs.length ? netSigTxt() : NET.diag; if (dg && (NET.role !== 'solo' || NET.err)) h += `<small class="diag">${esc(tr('Servidores'))}: ${esc(dg)}</small>`;      // diagnostico: qual servidor de salas respondeu
   $('netbox').innerHTML = h;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; }, nick = () => { const i = $('nNick'); if (i) { SET.nick = i.value.trim().slice(0, 12); saveCfg(); } };
   const copia = async (txt, id) => { try { await navigator.clipboard.writeText(txt); } catch (e) { const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } if ($(id)) $(id).textContent = tr('Copiado!'); };
