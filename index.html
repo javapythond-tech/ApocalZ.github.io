@@ -1276,8 +1276,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeBau(); });
 
 /* --- 50_expedicao.js --- */
 /* ===== 50_expedicao.js — CENA EXPEDICAO (mundo procedural; independente da base) =====
- Contrato de cena (igual a 30_world.js): id, W, H, cam, blocked(x,y), nodes(), enter(day), update(dt), draw(c).
+ EXP_ZFAC (abaixo) = fator de zumbis das hordas do mapa (.6 = -40%). Contrato de cena (igual a 30_world.js): id, W, H, cam, blocked(x,y), nodes(), enter(day), update(dt), draw(c).
  Geracao: 51_mundo_gen.js (genMundo). Montagem, colisao e desenho: 52_mundo_draw.js. A cena usa px de tela; o mundo gerado usa unidades (proj()). */
+const EXP_ZFAC = .6;      // zumbis gerados com o mundo da expedicao: 60% do antigo (-40%)
 const EXP = {
   id: 'exp', U: MUNDO_CFG.U, OX: 4 * MUNDO_CFG.U, OY: 150, W: 8 * MUNDO_CFG.U, H: 210 + 4 * MUNDO_CFG.U, SW: 0,
   cam: { x: 0, y: 0 }, N: [], G: {}, B: {}, items: [], solid: null, ground: null, car: { x: 0, y: 0 }, spawn: [0, 0], hordes: [], animals: [], roofs: [], anim: [], wmask: null, doors: [], door: null, intState: {}, bridges: [], near: false,
@@ -1298,9 +1299,10 @@ const EXP = {
   },
   enter(day) {
     const road = this.mode === 'road'; this.mode = ''; ROAD.on = false;      // modo estrada: mapa do tutorial (volta da expedicao)
-    { const G0 = road ? genEstrada() : ((g0) => (GAME.destinoTipo = null, g0))(genMundo(worldSeed(day) + (GAME.expToday | 0) * 104729, !GAME.tut, GAME.forceTipo || GAME.destinoTipo));
+    const NS = !road && typeof NET !== 'undefined' && NET.expSeed && netOn() ? NET.expSeed : null; if (typeof NET !== 'undefined') NET.expSeed = null;      // multijogador: mesma semente/tipo de quem iniciou a saida
+    { const G0 = road ? genEstrada() : ((g0) => (GAME.destinoTipo = null, g0))(genMundo(NS ? NS.s : worldSeed(day) + (GAME.expToday | 0) * 104729, !GAME.tut, NS ? NS.t || GAME.forceTipo : GAME.forceTipo || GAME.destinoTipo));
       try { buildMundo(G0); } catch (e) { if (road || !G0.U || G0.U <= MUNDO_CFG.U) throw e; console.error(e); this.ground = null; buildMundo(genMundo(worldSeed(day) + (GAME.expToday | 0) * 104729 + 7, !GAME.tut, 'cidade')); notify('A capital não carregou neste aparelho — cidade comum no lugar', 5); } }      /* fallback: se o mapa grande falhar (memoria/canvas), gera uma cidade comum */ if (!road) notify('Região: ' + this.nome, 4); comEnterHook();
-    Z.length = 0; for (const [x, y, n] of this.hordes) { const [sx, sy] = proj(x, y); spawnHorde(sx, sy, n + (day / 3 | 0), false, 26); }
+    Z.length = 0; for (const [x, y, n] of this.hordes) { const [sx, sy] = proj(x, y); spawnHorde(sx, sy, Math.max(1, Math.round((n + (day / 3 | 0)) * EXP_ZFAC)), false, 26); }
     if (!road) vnSpawn(day);      // NPCs viajantes (hostis/amigos/mercenarios)
     [player.x, player.y] = this.spawn; this.update(0); if (road) roadEnter();
   },
@@ -3790,7 +3792,7 @@ function chaoCtx() {      // botao contextual 'Pegar X' perto de um item no chao
   for (const d of L) if (d.id === 'lanca' && CLK.t - d.t > .9 && gdist(player.x, player.y, d.x, d.y) < 9 * IA && canEquip('lanca')) { takeGround(d); return; }      /* a lanca e recolhida ao passar por cima */
   let b = null, bd = 1e9;
   for (const d of L) { const k = gdist(player.x, player.y, d.x, d.y); if (k < 11 * IA && k < bd && CLK.t - d.t > .6) { b = d; bd = k; } }      // .6 s de carencia: o que voce acabou de soltar nao oferece 'Pegar' na hora
-  if (b) ctxSet('chao', `${T2('Pegar', 'Pick up')} ${ITEM[b.id].n}${b.n > 1 ? ' ×' + b.n : ''}`, () => takeGround(b));
+  // (botao contextual 'Pegar X' removido: a coleta e feita pela janelinha 'No chao' — chaoUI)
 }
 // ---- lista de itens no chao (janelinha no jogo + coluna no inventario) e botao 'Empilhar' ----
 const CHAO_R = 26;
@@ -3801,13 +3803,13 @@ function chaoGrupos() {      // itens do chao ao alcance, agrupados por tipo (ma
 }
 const chaoLinhas = G => G.map(e => `<button class="cgi" data-g="${e.id}"><img src="${iconURL(e.id)}"><span>${ITEM[e.id].n}${e.n > 1 ? ' ×' + e.n : ''}</span></button>`).join('');
 function chaoHTML() { const G = chaoGrupos(); return G.length ? `<div class="hd"><b>${T2('No chão', 'On the ground')}</b></div><div class="cgl">${chaoLinhas(G)}</div>` : ''; }
-function chaoPegar(id) { const e = chaoGrupos().find(x => x.id === id); if (e) for (const d of e.L.slice()) takeGround(d); }
+function chaoPegar(id) { const e = chaoGrupos().find(x => x.id === id); if (e) for (const d of e.L.slice()) takeGround(d); CHAOUI.k = '#'; CHAOUI.t = 0; if (typeof chaoUI === 'function') chaoUI(0); }      // redesenha na hora (o item nao fica 'preso' na lista)
 function empilhar() {      // junta pilhas iguais soltas no chao (sem durabilidade) e organiza a mochila por nome
   const L = dropList(); let m = 0; BP.alfa = true;
   if (L) { const por = {}; for (const d of L.slice()) { if (d.id in DUR || gdist(player.x, player.y, d.x, d.y) > CHAO_R * IA) continue; const o = por[d.id]; if (!o) por[d.id] = d; else { o.n += d.n; L.splice(L.indexOf(d), 1); m++; } } }
   notify(m ? T2(`Pilhas do chão unidas (${m}) e mochila organizada`, `Ground piles merged (${m}) and backpack sorted`) : T2('Mochila organizada por nome', 'Backpack sorted by name'), 2);
 }
-document.head.insertAdjacentHTML('beforeend', '<style>#chaol{position:fixed;right:8px;top:calc(18% + 58px);max-height:26vh;overflow-y:auto;z-index:12;display:none;background:rgba(18,24,14,.82);border:1px solid #5d6b52;border-radius:6px;padding:4px 5px;font:calc(11px*var(--ui,1)) monospace;color:#e6ecdc;max-width:170px}#chaol .t{opacity:.7;font-size:.9em;margin-bottom:2px}#chaol button,#bchao button.cgi{background:#222b1d;border:1px solid #4a5740;color:#e6ecdc;border-radius:4px;padding:2px 4px;display:flex;align-items:center;gap:4px;width:100%;margin:2px 0;cursor:pointer;font:inherit;touch-action:manipulation}#chaol img{width:calc(18px*var(--ui,1));height:calc(18px*var(--ui,1));image-rendering:pixelated}</style>');
+document.head.insertAdjacentHTML('beforeend', '<style>#chaol{position:fixed;right:8px;top:calc(18% + 58px);max-height:26vh;overflow-y:auto;z-index:12;display:none;background:rgba(18,24,14,.82);border:1px solid #5d6b52;border-radius:6px;padding:4px 5px;font:calc(15.4px*var(--ui,1)) monospace;color:#e6ecdc;max-width:238px;max-height:36vh;padding:6px 7px}#chaol .t{opacity:.7;font-size:.9em;margin-bottom:2px}#chaol button{padding:3px 6px!important;gap:6px!important}#chaol button,#bchao button.cgi{background:#222b1d;border:1px solid #4a5740;color:#e6ecdc;border-radius:4px;padding:2px 4px;display:flex;align-items:center;gap:4px;width:100%;margin:2px 0;cursor:pointer;font:inherit;touch-action:manipulation}#chaol img{width:calc(25px*var(--ui,1));height:calc(25px*var(--ui,1));image-rendering:pixelated}</style>');
 document.body.insertAdjacentHTML('beforeend', '<div id="chaol"></div>'); $('chaol').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.g) { chaoPegar(b.dataset.g); CHAOUI.k = ''; } };
 const CHAOUI = { k: '', t: 0 };
 function chaoUI(dt) {      // janelinha com os itens ao alcance (fora de menus); atualiza so quando muda
@@ -4398,11 +4400,12 @@ setInterval(() => { if (NET.coopPend && netOn() && netCoopSafe()) netCoopStart()
 /* ===== 95_rede_go.js — COOP SIMULTANEO: saida/volta da expedicao e visita do comerciante valem para todos da sala. 'go' = {a:'exp'|'bk', t:tipo}; o anfitriao repassa. O comerciante e sorteado so pelo anfitriao (vai na mensagem 'base': mc). Relogio/clima/dia-noite: netClockSync (95_rede_z). ===== */
 function netGoSend(a, t) {
   if (!netOn() || NET.noEcho) return; const m = { k: 'go', a, t: t || 0 };
+  if (a === 'exp') { m.s = worldSeed(GAME.day) + (GAME.expToday | 0) * 104729; m.d = GAME.day; NET.expSeed = { s: m.s, d: m.d, t: t || null }; }      // semente do mapa vai junto: todos geram a MESMA expedicao
   if (NET.role === 'host') { for (const p of NET.peers) if (p.ok) netSend(p, m); } else if (NET.host && NET.host.ok) netSend(NET.host, m);
 }
 function netGoRecv(P, m) {
   if (NET.role === 'host') for (const p of NET.peers) if (p.ok && p !== P) netSend(p, m);      // repassa aos outros
-  NET.goPend = { a: m.a, t: m.t || null, at: CLK.t };
+  NET.goPend = { a: m.a, t: m.t || null, s: m.s, d: m.d, at: CLK.t };
 }
 function netGoRun() {
   const g = NET.goPend; if (!g) return; if (!netOn() || CLK.t - g.at > 25) { NET.goPend = null; return; }
@@ -4411,7 +4414,7 @@ function netGoRun() {
   if (!quer) { NET.goPend = null; return; }
   NET.goPend = null;
   try { closePanel(); closeBau(); if (bagOpen()) closeBag(); if (TRD.open) closeTrade(); if (DLG.open) dlgNext(); if (setOpen()) closeSet(); } catch (e) {}
-  GAME.ui = false; NET.noEcho = true;
+  GAME.ui = false; NET.noEcho = true; if (g.a === 'exp' && g.s != null) NET.expSeed = { s: g.s, d: g.d, t: g.t };
   try { g.a === 'exp' ? startExp(g.t) : voltarBase(); } finally { NET.noEcho = false; }
 }
 setInterval(() => { netGoRun(); if (NET.role === 'guest' && NET.mc && S === BASE && !GAME.fade && !CUT.on && !GAME.title) netMercSync(); }, 200);
