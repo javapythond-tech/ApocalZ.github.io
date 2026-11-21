@@ -1300,10 +1300,10 @@ const EXP = {
   enter(day) {
     const road = this.mode === 'road'; this.mode = ''; ROAD.on = false;      // modo estrada: mapa do tutorial (volta da expedicao)
     const NS = !road && typeof NET !== 'undefined' && NET.expSeed && netOn() ? NET.expSeed : null; if (typeof NET !== 'undefined') NET.expSeed = null;      // multijogador: mesma semente/tipo de quem iniciou a saida
-    { const G0 = road ? genEstrada() : ((g0) => (GAME.destinoTipo = null, g0))(genMundo(NS ? NS.s : worldSeed(day) + (GAME.expToday | 0) * 104729, !GAME.tut, NS ? NS.t || GAME.forceTipo : GAME.forceTipo || GAME.destinoTipo));
+    { const G0 = road ? genEstrada() : ((g0) => (GAME.destinoTipo = null, g0))(genMundo(this.seedUsed = NS ? NS.s : worldSeed(day) + (GAME.expToday | 0) * 104729, !GAME.tut, NS ? NS.t || GAME.forceTipo : GAME.forceTipo || GAME.destinoTipo));
       try { buildMundo(G0); } catch (e) { if (road || !G0.U || G0.U <= MUNDO_CFG.U) throw e; console.error(e); this.ground = null; buildMundo(genMundo(worldSeed(day) + (GAME.expToday | 0) * 104729 + 7, !GAME.tut, 'cidade')); notify('A capital não carregou neste aparelho — cidade comum no lugar', 5); } }      /* fallback: se o mapa grande falhar (memoria/canvas), gera uma cidade comum */ if (!road) notify('Região: ' + this.nome, 4); comEnterHook();
     Z.length = 0; for (const [x, y, n] of this.hordes) { const [sx, sy] = proj(x, y); spawnHorde(sx, sy, Math.max(1, Math.round((n + (day / 3 | 0)) * EXP_ZFAC)), false, 26); }
-    if (!road) vnSpawn(day);      // NPCs viajantes (hostis/amigos/mercenarios)
+    if (road) this.seedUsed = null; else vnSpawnNet(day);      // NPCs viajantes (hostis/amigos/mercenarios)
     [player.x, player.y] = this.spawn; this.update(0); if (road) roadEnter();
   },
   update(dt) { tickNodes(this.N, dt); updateAnimals(dt); doorsUpdate(this); this._uk = (this._uk || 0) - dt; if (this._uk <= 0 && !CUT.on) { this._uk = .5; if (!feetFree(player.x, player.y)) [player.x, player.y] = nearFree(player.x, player.y); }      // destrava o jogador se for parar dentro de agua/estrutura
@@ -2510,7 +2510,7 @@ const INT = {
     for (const it of this.items) if (it.sp > .02) lootRing(c, it.sx, it.sy - 34, it.sp / LOOT_T.move);
   }
 };
-function resolveSearch(it) {      // movel vasculhado: abre/esvazia; CHANCE BAIXA de achar algo (MOBILIA)
+function resolveSearch0(it) {      // movel vasculhado: abre/esvazia; CHANCE BAIXA de achar algo (MOBILIA)
   it.done = true; INT.st.done[it.i] = 1; const T = MOBILIA.tab.find(t => t.re.test(it.s.base)) || MOBILIA.padrao;
   if (Math.random() * 100 >= MOBILIA.chance * T.m) { if (Math.random() * 100 < MOBILIA.bonusMunicao) { giveItem('municao', 4, 0, it.sx, it.sy - 24); return; } return notify('Nada de útil aqui.', 1.6); }
   let r = Math.random() * T.l.reduce((a, l) => a + l[3], 0); const l = T.l.find(l => (r -= l[3]) < 0) || T.l[0], n = l[1] + (Math.random() * (l[2] - l[1] + 1) | 0);
@@ -2615,7 +2615,7 @@ function updateLoot(dt) {
   LOOTH.node = best; if (!best) return;
   best.need = best.need || LOOT_T.base + LOOT_T.perHp * best.hp; best.lp = best.lp || 0;
   if (actionHeld()) { best.lp += dt; player.swing = Math.max(player.swing, .1); } else best.lp = Math.max(0, best.lp - dt * 1.5);
-  if (best.lp >= best.need) { best.dead = true; best.lp = 0; LOOTH.node = null; nodeLoot(best); if (best.on) best.on(best); }
+  if (best.lp >= best.need) { best.dead = true; best.lp = 0; LOOTH.node = null; netLootN(best, () => nodeLoot(best)); if (best.on) best.on(best); }
 }
 function lootRing(c, x, y, f) {      // circulo de progresso
   c.save(); c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.arc(Math.round(x), Math.round(y), 8, 0, 6.2832); c.stroke();
@@ -3626,11 +3626,11 @@ const vnAlvoZ = (n, R) => { let b = null, bd = R; for (const z of Z) { const d =
 const vnAlvoH = (n, R) => { let b = null, bd = R; for (const h of vnLista()) if (h.hostil && h.st === 'ataca' && h !== n) { const d = gdist(n.x, n.y, h.x, h.y); if (d < bd) { bd = d; b = h; } } return b && { e: b, d: bd }; };
 function vnAim(R) { let b = null, bd = R; for (const h of vnLista()) if (h.hostil && h.st !== 'explora') { const d = gdist(player.x, player.y, h.x, h.y); if (d < bd) { bd = d; b = h; } } return b; }      // auto-mira do jogador
 function vnHit(n, dmg, porJogador) {
-  if (n.dead) return; n.hp -= Math.max(.3, dmg * (1 - n.def)); n.hit = .12; if (porJogador && n.hostil && n.st === 'explora') vnAgro(n);
+  if (n.dead) return; const dd = Math.max(.3, dmg * (1 - n.def)); n.hp -= dd; n.hit = .12; if (n.mir) vnNetHit(n, dd, n.hp <= 0, porJogador && n.hostil); if (porJogador && n.hostil && n.st === 'explora') vnAgro(n);
   if (n.hp <= 0) vnMorre(n, porJogador);
 }
-function vnAgro(n) { for (const o of vnLista()) if (o === n || (n.bando && o.bando === n.bando && gdist(o.x, o.y, n.x, n.y) < 260)) { if (o.st !== 'ataca') { o.st = 'ataca'; o.mt = 0; } o.paz = false; } }
-function vnVira(n) { n.hostil = true; n.paz = false; n.hired = false; n.st = 'ataca'; say(n.x, n.y - 40, T2('Você vai se arrepender!', 'You will regret this!'), '#ff7a5a'); }
+function vnAgro(n) { vnNetOp(n, 'agro'); for (const o of vnLista()) if (o === n || (n.bando && o.bando === n.bando && gdist(o.x, o.y, n.x, n.y) < 260)) { if (o.st !== 'ataca') { o.st = 'ataca'; o.mt = 0; } o.paz = false; } }
+function vnVira(n) { vnNetOp(n, 'vira'); n.hostil = true; n.paz = false; n.hired = false; n.st = 'ataca'; say(n.x, n.y - 40, T2('Você vai se arrepender!', 'You will regret this!'), '#ff7a5a'); }
 function vnMorre(n, porJogador) {
   n.dead = true; const hi = VN.hire.indexOf(n); if (hi >= 0) VN.hire.splice(hi, 1); const i = S.npcs.indexOf(n); if (i >= 0) S.npcs.splice(i, 1); VN.corpos.push({ x: n.x, y: n.y, t: 0 }); const k = n.kit, L = [];
   if (n.arma) L.push([n.arma, 1, Math.max(1, Math.ceil((DUR[n.arma] || 1) * (.3 + Math.random() * .45)))]);
@@ -3648,12 +3648,13 @@ function vnTiro(n, alvo, jog) {      // alvo: zumbi (tiro aliado) | NPC hostil (
   for (let i = 0; i < pel; i++) {
     const a = Math.atan2((ex.y - n.y) * 2, ex.x - n.x) + (Math.random() - .5) * 2 * sp + (pel > 1 ? (i - 1) * .16 : 0), vx = Math.cos(a) * w.spd, vy = Math.sin(a) * w.spd * .5, life = Math.min(w.life || .8, d / w.spd + .15);
     if (!jog && alvo.e && Z.includes(alvo.e)) BUL.push({ x: n.x, y: n.y, vx, vy, life, t0: life, zs: 20, dmg, grace: .1, ally: 1, arrow: id === 'arco' });
-    else VN.tiros.push({ x: n.x, y: n.y, vx, vy, life, t0: life, dmg, fac: jog ? 'h' : 'f', arrow: id === 'arco' });
+    else VN.tiros.push({ x: n.x, y: n.y, vx, vy, life, t0: life, dmg, fac: jog ? 'h' : 'f', arrow: id === 'arco', rem: jog && ex.r ? ex : null });
   }
 }
 function vnMelee(n, alvo, jog, dt) {
   const k = n.arma in NPCX.dano ? n.arma : 'mao', ex = alvo.e || alvo; n.sh = NPCX.cdMel[k]; n.flash = .09; n.d8 = dir8(ex.x - n.x, (ex.y - n.y) * 2);
-  if (jog) { if (player.hurt <= 0 && player.hp > 0) { player.hp -= NPCX.dano[k] * (1 - defTotal()) * penDano() * danoBeb(); player.hurt = .6; if (player.hp <= 0) die(); } }
+  if (jog && ex.r) netHurtRemote(ex, NPCX.dano[k]);      // amigo (anfitriao simula)
+  else if (jog) { if (player.hurt <= 0 && player.hp > 0) { player.hp -= NPCX.dano[k] * (1 - defTotal()) * penDano() * danoBeb(); player.hurt = .6; if (player.hp <= 0) die(); } }
   else if (Z.includes(ex)) { ex.hp -= Math.max(.5, NPCX.dano[k] - (ex.armor || 0)); ex.hit = .12; ex.ally = true; } else vnHit(ex, NPCX.dano[k], false);
 }
 function vnAtaca(n, alvo, jog, dt) {      // move/atira conforme a arma; retorna true se esta engajado
@@ -3665,19 +3666,20 @@ function vnAtaca(n, alvo, jog, dt) {      // move/atira conforme a arma; retorna
 function vnFala(n, txt, col) { SAY.n = n; SAY.nome = n.nome; SAY.text = txt; SAY.t = Math.max(3, 2 + txt.length / 20); }
 // ---------- IA ----------
 function vnTick(dt) {
-  if ((S !== EXP && S !== BASE) || !GAME.tut) return; vnSync(); if (GAME.ui || CUT.on || GAME.fade) return; const L = vnLista(), dpOf = n => gdist(n.x, n.y, player.x, player.y), mercs = L.filter(n => n.hired);
+  if ((S !== EXP && S !== BASE) || !GAME.tut) return; vnSync(); if (GAME.ui || CUT.on || GAME.fade) return; const L = vnLista(), dpOf = n => gdist(n.x, n.y, player.x, player.y), mercs = L.filter(n => n.hired), mir = vnMirOn();
   for (const c of VN.corpos) c.t += dt; while (VN.corpos.length && VN.corpos[0].t > 25) VN.corpos.shift();
   for (const n of L) {
     if (n.warp && !GAME.fade) { n.warp = 0; [n.x, n.y] = nearFreeAny(player.x - 20, player.y + 8); }
     if (n.hired && n.hp < n.hpMax) n.hp = Math.min(n.hpMax, n.hp + dt * .12);
     n.t += dt; n.sh -= dt; n.hit = Math.max(0, (n.hit || 0) - dt); n.flash = Math.max(0, (n.flash || 0) - dt); n.zt = (n.zt || 0) - dt; const dp = dpOf(n);
+    if (n.nid != null && !n.hired) { if (mir) { vnMirStep(n, dt, dp); continue; } n.mir = false; }      // multijogador: amigo espelha o anfitriao (95_rede_v)
     for (const z of Z) if (n.zt <= 0 && gdist(n.x, n.y, z.x, z.y) < 14) { n.zt = .9; vnHit(n, z.dmg, false); if (n.dead) break; }      // zumbi encostado morde
     if (n.dead) continue;
     for (const z of Z) if (!z.aggro && gdist(n.x, n.y, z.x, z.y) < 70) { const dx = n.x - z.x, dy = (n.y - z.y) * 2; moveEnt(z, dx, dy, 14, dt); }      // zumbis ociosos perto de um NPC vao ate ele
-    let eng = false;
+    let eng = false; const T = n.hostil ? vnAlvoP(n) : player, dT = T === player ? dp : gdist(n.x, n.y, T.x, T.y);      // alvo do saqueador: jogador mais perto (anfitriao ve os amigos)
     if (n.hostil && n.st !== 'explora' && !n.paz) {      // saqueador: aviso -> ataque ao jogador
-      if (n.st === 'aviso') { n.mv = false; n.d8 = dir8(player.x - n.x, (player.y - n.y) * 2); n.mt += dt; if (n.mt > NPCX.aviso) { n.st = 'ataca'; n.mt = 0; vnFala(n, T2(...vnPick(NPCX.falas.ataque))); vnAgro(n); } eng = true; }
-      else if (n.st === 'ataca') { if (dp > NPCX.desiste) { n.st = 'explora'; n.mt = 0; } else { vnAtaca(n, { e: player, d: dp }, true, dt); eng = true; } }
+      if (n.st === 'aviso') { n.mv = false; n.d8 = dir8(T.x - n.x, (T.y - n.y) * 2); n.mt += dt; if (n.mt > NPCX.aviso) { n.st = 'ataca'; n.mt = 0; vnFala(n, T2(...vnPick(NPCX.falas.ataque))); vnAgro(n); } eng = true; }
+      else if (n.st === 'ataca') { if (dT > NPCX.desiste) { n.st = 'explora'; n.mt = 0; } else { vnAtaca(n, { e: T, d: dT }, true, dt); eng = true; } }
     }
     if (!eng) {      // luta contra zumbis (e, se amigo/contratado, contra saqueadores em combate)
       const R = WEAP[n.arma] && n.am > 0 ? Math.min(WEAP[n.arma].range * .9, 160) : 46, z = vnAlvoZ(n, R), h = !n.hostil ? vnAlvoH(n, R + 20) : null, a = h && (!z || h.d < z.d) ? h : z;
@@ -3686,7 +3688,7 @@ function vnTick(dt) {
     if (!eng) {
       if (n.hired) { if (dp > 330) [n.x, n.y] = nearFreeAny(player.x - 20, player.y + 8); if (dp > 52) { n.d8 = dir8(player.x - n.x, (player.y - n.y) * 2); n.mv = true; moveEnt(n, player.x - n.x, (player.y - n.y) * 2, dp > 100 ? NPCX.vel.segue * 1.3 : NPCX.vel.segue, dt); } else n.mv = false; }
       else {      // explora o mapa: waypoints longe; destrava se emperrar
-        if (n.hostil && !n.paz && n.st === 'explora' && dp < NPCX.deteccao && (!S.sees || S.sees(n.x, n.y, player.x, player.y))) { n.st = 'aviso'; n.mt = 0; vnFala(n, T2(...vnPick(NPCX.falas.aviso))); for (const o of L) if (n.bando && o !== n && o.bando === n.bando && o.st === 'explora') { o.st = 'aviso'; o.mt = 0; } continue; }
+        if (n.hostil && !n.paz && n.st === 'explora' && dT < NPCX.deteccao && (!S.sees || S.sees(n.x, n.y, T.x, T.y))) { n.st = 'aviso'; n.mt = 0; vnFala(n, T2(...vnPick(NPCX.falas.aviso))); for (const o of L) if (n.bando && o !== n && o.bando === n.bando && o.st === 'explora') { o.st = 'aviso'; o.mt = 0; } continue; }
         if (n.wait > 0) { n.wait -= dt; n.mv = false; }
         else if (n.tx == null) { if (!feetFree(n.x, n.y)) [n.x, n.y] = nearFree(n.x, n.y); for (let k = 0; k < 8 && n.tx == null; k++) { const a = Math.random() * 6.28, r = 90 + Math.random() * 230, x = Math.max(40, Math.min(S.W - 40, n.x + Math.cos(a) * r * 1.6)), y = Math.max(40, Math.min(S.H - 40, n.y + Math.sin(a) * r * .8)); if (feetFree(x, y) && !S.blocked(x, y)) { n.tx = x; n.ty = y; n.stk = 0; } } if (n.tx == null) n.wait = 2; }
         else { const dx = n.tx - n.x, dy = (n.ty - n.y) * 2; if (Math.hypot(dx, dy) < 6 || (n.stk += dt) > 12) { n.tx = null; n.wait = 1 + Math.random() * 4; n.mv = false; } else { n.d8 = dir8(dx, dy); n.mv = true; moveEnt(n, dx, dy, NPCX.vel.explora, dt); } }
@@ -3699,7 +3701,8 @@ function vnTick(dt) {
   // tiros dos NPCs (jogador e saqueadores)
   for (let i = VN.tiros.length - 1; i >= 0; i--) {
     const b = VN.tiros[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (S.blocked(b.x, b.y)) b.life = 0;
-    if (b.life > 0 && b.fac === 'h') { if (gdist(b.x, b.y, player.x, player.y - 4) < 9 && player.hurt <= 0 && player.hp > 0) { player.hp -= b.dmg * (1 - defTotal()) * penDano() * danoBeb(); player.hurt = .5; b.life = 0; if (player.hp <= 0) die(); } else for (const h of L) if (h.hired && gdist(b.x, b.y, h.x, h.y - 4) < 9) { vnHit(h, b.dmg, false); b.life = 0; break; } }
+    if (b.life > 0 && b.rem) { const r = b.rem.r; if (gdist(b.x, b.y, r.tx, r.ty - 4) < 9) { netHurtRemote(b.rem, b.dmg); b.life = 0; } }
+    else if (b.life > 0 && b.fac === 'h') { if (gdist(b.x, b.y, player.x, player.y - 4) < 9 && player.hurt <= 0 && player.hp > 0) { player.hp -= b.dmg * (1 - defTotal()) * penDano() * danoBeb(); player.hurt = .5; b.life = 0; if (player.hp <= 0) die(); } else for (const h of L) if (h.hired && gdist(b.x, b.y, h.x, h.y - 4) < 9) { vnHit(h, b.dmg, false); b.life = 0; break; } }
     else if (b.life > 0) for (const h of L) if (h.hostil && gdist(b.x, b.y, h.x, h.y - 4) < 9) { vnHit(h, b.dmg, false); b.life = 0; break; }
     if (b.life <= 0) VN.tiros.splice(i, 1);
   }
@@ -3723,7 +3726,7 @@ function vnContratar(n) {
   const p = n.preco, mc = VN.hire.length;
   if (mc >= NPCX.maxMerc) { notify(T2('Você já tem 2 contratados', 'You already have 2 hires'), 2.5, '#ff9090'); return; }
   if (GAME.coins < p) { notify(T2(`Faltam ${p - GAME.coins} moedas`, `${p - GAME.coins} more coins needed`), 2.5, '#ff9090'); return; }
-  GAME.coins -= p; n.hired = true; n.fim = GAME.day + NPCX.dias; n.tx = null; VN.hire.push(n); bmClose(); vnFala(n, T2(`Fechado. Sou seu por ${NPCX.dias} dias.`, `Deal. I am yours for ${NPCX.dias} days.`)); if (NPCX.ganchos.aoContratar) NPCX.ganchos.aoContratar(n);
+  if (n.mir) { vnNetOp(n, 'hire'); n.mir = false; } n.nid = null; GAME.coins -= p; n.hired = true; n.fim = GAME.day + NPCX.dias; n.tx = null; VN.hire.push(n); bmClose(); vnFala(n, T2(`Fechado. Sou seu por ${NPCX.dias} dias.`, `Deal. I am yours for ${NPCX.dias} days.`)); if (NPCX.ganchos.aoContratar) NPCX.ganchos.aoContratar(n);
 }
 function vnMenu(n) {
   n.d8 = dir8(player.x - n.x, (player.y - n.y) * 2); n.mv = false; n.wait = Math.max(n.wait || 0, 3);
@@ -3740,7 +3743,7 @@ function vnPedagio(n) {      // saqueador em aviso: pagar pedagio, blefar ou rec
     [T2('Recuar', 'Back off'), () => bmClose()]];
   bmShow(n.nome, B, T2(`Saqueador — ${n.arma ? ITEM[n.arma].n : 'sem arma'}`, `Raider — ${n.arma ? ITEM[n.arma].n : 'unarmed'}`));
 }
-function vnPaz(n) { for (const o of vnLista()) if (o === n || (n.bando && o.bando === n.bando)) { o.paz = true; o.st = 'explora'; o.tx = null; o.wait = 3; } }
+function vnPaz(n) { vnNetOp(n, 'paz'); for (const o of vnLista()) if (o === n || (n.bando && o.bando === n.bando)) { o.paz = true; o.st = 'explora'; o.tx = null; o.wait = 3; } }
 // ---------- desenho ----------
 function vnDraw1(c) {
   const n = this, dp = gdist(n.x, n.y, player.x, player.y);
@@ -4264,12 +4267,13 @@ function netWire(P, dc) {
 }
 function netRecv(P, m) {
   if (m.k === 'pi' || m.k === 'po') return netPing(NET.role === 'host' ? P : NET.host, m);
-  if (NET.role === 'host') { if (m.k === 'p') { if (!P.n) netSay(m.n + ' ' + tr('entrou na sala')); P.n = m.n; netPut(P.id, m); } else if (m.k === 'zd') netZHit(m); else if (m.k === 'go') netGoRecv(P, m); else netBHost(P, m); return; }
+  if (NET.role === 'host') { if (m.k === 'p') { if (!P.n) netSay(m.n + ' ' + tr('entrou na sala')); P.n = m.n; netPut(P.id, m); } else if (m.k === 'zd') netZHit(m); else if (m.k === 'go') netGoRecv(P, m); else if (m.k === 'lt') netLootRecv(P, m); else if (m.k === 'vd' || m.k === 'vh' || m.k === 'vs') vnHostRecv(P, m); else netBHost(P, m); return; }
   if (m.k === 'hi') { NET.coopPend = true; NET.id = m.i; NET.salt = m.salt; GAME.salt = m.salt; NET.code = ''; NET.st = tr('Conectado'); netSay(tr('Conectado à sala de') + ' ' + m.n); netUI(); }
   else if (m.k === 'hurt') netHurtMe(m.v);
   else if (m.k === 'go') netGoRecv(null, m);
+  else if (m.k === 'lt') netLootRecv(null, m);
   else if (m.k === 'base' || m.k === 'lk') netBGuest(m);
-  else if (m.k === 'w') { const h0 = m.ps.find(q => q.i === 0); NET.hsc = h0 ? (h0.h ? null : h0.sc) : null; NET.hwave = !!m.hw; if (m.z && netMirror()) netZApply(m.z); netClockSync(m.c); netDaySync(m); const seen = {}; for (const q of m.ps) if (q.i !== NET.id) { seen[q.i] = 1; netPut(q.i, q); } for (const i in NET.rem) if (!seen[i]) delete NET.rem[i]; }
+  else if (m.k === 'w') { const h0 = m.ps.find(q => q.i === 0); NET.hsc = h0 ? (h0.h ? null : h0.sc) : null; NET.hwave = !!m.hw; if (m.z && netMirror()) netZApply(m.z); if (m.v && netMirror()) vnApply(m.v); netClockSync(m.c); netDaySync(m); const seen = {}; for (const q of m.ps) if (q.i !== NET.id) { seen[q.i] = 1; netPut(q.i, q); } for (const i in NET.rem) if (!seen[i]) delete NET.rem[i]; }
 }
 function netDrop(P) {
   if (P.dead) return; P.dead = true; try { P.pc.close(); } catch (e) {}
@@ -4306,8 +4310,8 @@ function netTick() {
   if (NET.role !== 'host') return;
   const ps = [{ ...netMe(), i: 0 }];
   for (const p of NET.peers) { const r = NET.rem[p.id]; if (p.ok && r) ps.push({ pg: p.rtt, i: p.id, x: r.tx, y: r.ty, d: r.d8, m: r.moving ? 1 : 0, sc: r.sc, h: r.h ? 1 : 0, n: r.n, f: (r.fxT || 0) > CLK.t ? 1 : 0 }); }
-  const sc = netScene(), zs = netZPack(), base = { k: 'w', ps, c: GAME.clk, hw: GAME.wave ? 1 : 0, dy: GAME.day, cy: GAME.cyc, hc: GAME.hordeCyc };
-  for (const p of NET.peers) if (p.ok) { const r = NET.rem[p.id]; netSend(p, r && r.sc === sc && !r.h ? { ...base, z: zs } : base); }      // zumbis so para quem esta na minha cena
+  const sc = netScene(), zs = netZPack(), vs = vnPack(), base = { k: 'w', ps, c: GAME.clk, hw: GAME.wave ? 1 : 0, dy: GAME.day, cy: GAME.cyc, hc: GAME.hordeCyc };
+  for (const p of NET.peers) if (p.ok) { const r = NET.rem[p.id]; netSend(p, r && r.sc === sc && !r.h ? { ...base, z: zs, v: vs } : base); }      // zumbis so para quem esta na minha cena
   netBTickHost();
 }
 setInterval(netTick, NET_HZ);
@@ -4607,6 +4611,68 @@ function netUI() {
 $('tNet').onclick = netOpen;
 document.addEventListener('click', e => { if (e.target && e.target.id === 'sNet') { closeSet(); netOpen(); } });      // botao em Configuracoes (renderSet)
 netUI();
+
+/* --- 95_rede_v.js --- */
+/* ===== 95_rede_v.js — MULTIJOGADOR: VIAJANTES E SAQUE SINCRONIZADOS.
+   Sorteios com SEMENTE (netRand): viajantes (posicao, nivel, arma, roupas, loot) e o conteudo de containers/carros (nodeLoot) e moveis (resolveSearch) saem iguais em todos os aparelhos da mesma expedicao (EXP.seedUsed).
+   Saque: quem abre manda 'lt' (no do mapa ou movel do interior) -> os outros veem o lugar ABERTO e VAZIO (sem ganhar nada). Anfitriao repassa.
+   Viajantes: o ANFITRIAO simula (IA, tiros, alvo = jogador mais perto, mordidas remotas via netHurtRemote); amigos na mesma cena espelham (n.mir) pela lista 'v' do pacote 'w'.
+   Amigo -> anfitriao: 'vd' (dano; k = abateu: o loot fica com quem matou), 'vh' (contratou: sai da lista comum e vira mercenario so dele), 'vs' (paz/agro/vira). Contratados sao locais de cada jogador. ===== */
+const NETV = { st: ['explora', 'aviso', 'ataca'] };
+function mul32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function netRand(seed, fn) { const R = Math.random; Math.random = mul32(seed | 0); try { return fn(); } finally { Math.random = R; } }      // roda fn com Math.random deterministico
+const netSeedOk = () => netOn() && EXP.seedUsed != null;
+const netHashS = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h | 0; };
+function netToAll(m) { if (NET.role === 'host') { for (const p of NET.peers) if (p.ok) netSend(p, m); } else if (NET.host && NET.host.ok) netSend(NET.host, m); }
+// ---------- viajantes: nascimento com semente + id comum ----------
+function vnSpawnNet(day) {
+  if (!netSeedOk()) return vnSpawn(day);
+  netRand(EXP.seedUsed ^ 0x5bd1e995, () => vnSpawn(day)); let k = 0; for (const n of S.npcs || []) if (n.vn && !n.hired) { n.nid = ++k; n.mir = false; }
+}
+// ---------- saque ----------
+function netLootN(n, fn) {      // container/carro/tanque do mapa
+  const i = S === EXP ? EXP.N.indexOf(n) : -1; if (i < 0 || !netSeedOk()) return fn();
+  netRand(EXP.seedUsed * 31 + i * 7919, fn); netToAll({ k: 'lt', s: EXP.seedUsed, t: 'n', i });
+}
+function resolveSearch(it) {      // movel do interior (substitui a original, renomeada resolveSearch0 em 56_interior)
+  if (!netSeedOk() || !INT.door) return resolveSearch0(it);
+  const d = INT.door.id, r = INT.idx | 0; netRand(netHashS(`${EXP.seedUsed}|${d}|${r}|${it.i}`), () => resolveSearch0(it)); netToAll({ k: 'lt', s: EXP.seedUsed, t: 'm', d, r, i: it.i });
+}
+function netLootRecv(P, m) {
+  if (NET.role === 'host') for (const p of NET.peers) if (p.ok && p !== P) netSend(p, m);      // repassa aos outros
+  if (EXP.seedUsed !== m.s) return;      // outra expedicao
+  if (m.t === 'n') { const n = EXP.N[m.i]; if (n && n.keep && !n.dead) { n.dead = true; n.lp = 0; if (LOOTH.node === n) LOOTH.node = null; } return; }
+  const base = EXP.intState[m.d] || (EXP.intState[m.d] = { done: {} }), st = !m.r ? base : ((base.r = base.r || {})[m.r] = base.r[m.r] || { done: {} }); st.done[m.i] = 1;
+  if (S === INT && INT.door && INT.door.id === m.d && (INT.idx | 0) === m.r) for (const it of INT.items) if (it.i === m.i) { it.done = true; it.sp = 0; }
+}
+// ---------- viajantes: anfitriao envia, amigo espelha ----------
+const vnPack = () => S === EXP ? (S.npcs || []).filter(n => n.vn && !n.hired && !n.dead && n.nid != null).map(n => [n.nid, Math.round(n.x * 10), Math.round(n.y * 10), n.d8 | 0, Math.round(n.hp * 100) / 100, Math.max(0, NETV.st.indexOf(n.st)), n.hostil ? 1 : 0, n.paz ? 1 : 0, n.mv ? 1 : 0, n.flash > 0 ? 1 : 0, n.hit > 0 ? 1 : 0]) : null;
+function vnApply(list) {
+  if (S !== EXP || !S.npcs) return; const by = new Map(list.map(q => [q[0], q]));
+  for (let i = S.npcs.length - 1; i >= 0; i--) {
+    const n = S.npcs[i]; if (!n.vn || n.hired || n.nid == null) continue; const q = by.get(n.nid);
+    if (!q) { S.npcs.splice(i, 1); n.dead = true; continue; }      // morreu/foi contratado do lado do anfitriao (sem loot aqui)
+    const [, x, y, d8, hp, st, ho, pz, mv, fl, hi] = q; Object.assign(n, { mir: true, mx: x / 10, my: y / 10, d8, hp, st: NETV.st[st], hostil: !!ho, paz: !!pz, mv: !!mv }); if (fl) n.flash = .09; if (hi) n.hit = Math.max(n.hit || 0, .12);
+  }
+}
+function vnMirStep(n, dt, dp) {      // amigo: so desliza ate a posicao do anfitriao e oferece conversar/negociar
+  n.t += dt; n.hit = Math.max(0, (n.hit || 0) - dt); n.flash = Math.max(0, (n.flash || 0) - dt);
+  if (n.mx != null) { const k = 1 - Math.exp(-dt * 12); if (Math.hypot(n.mx - n.x, n.my - n.y) > 80) { n.x = n.mx; n.y = n.my; } else { n.x += (n.mx - n.x) * k; n.y += (n.my - n.y) * k; } }
+  if (!n.hostil && dp < 30) ctxSet('falar', T2(`Falar com ${n.nome}`, `Talk to ${n.nome}`), () => vnMenu(n));
+  else if (n.hostil && !n.paz && n.st === 'aviso' && dp < 130) ctxSet('falar', T2('Negociar', 'Negotiate'), () => vnPedagio(n));
+}
+const vnMirOn = () => NET.role === 'guest' && netMirror();
+function vnNetHit(n, v, kill, agro) { if (n.mir && NET.role === 'guest') netSend(NET.host, { k: 'vd', id: n.nid, v: Math.round(v * 1000) / 1000, kl: kill ? 1 : 0, a: agro ? 1 : 0 }); }
+function vnNetOp(n, op) { if (n && n.mir && NET.role === 'guest' && NET.host && NET.host.ok) netSend(NET.host, { k: op === 'hire' ? 'vh' : 'vs', id: n.nid, op }); }
+function vnHostRecv(P, m) {      // anfitriao aplica o que o amigo fez num viajante
+  if (S !== EXP) return; const n = (S.npcs || []).find(o => o.vn && !o.hired && o.nid === m.id); if (!n) return;
+  if (m.k === 'vd') { if (m.a && n.hostil && n.st === 'explora') vnAgro(n); n.hp -= m.v; n.hit = .12; if (m.kl || n.hp <= 0) vnTira(n); return; }
+  if (m.k === 'vh') return vnTira(n, true);
+  if (m.op === 'paz') vnPaz(n); else if (m.op === 'agro') vnAgro(n); else if (m.op === 'vira') vnVira(n);
+}
+function vnTira(n, vivo) { n.dead = true; const i = S.npcs.indexOf(n); if (i >= 0) S.npcs.splice(i, 1); if (!vivo) VN.corpos.push({ x: n.x, y: n.y, t: 0 }); }      // sai sem largar loot (ficou com o amigo)
+// alvo dos saqueadores no anfitriao: o jogador mais perto (eu ou um amigo na minha cena)
+function vnAlvoP(n) { if (NET.role !== 'host') return player; const L = zPlayers(); return L.length > 1 ? zTarget(n, L) : player; }
 
 /* --- 95_rede_z.js --- */
 /* ===== 95_rede_z.js — MULTIJOGADOR FASE 2: ZUMBIS E HORDAS COMPARTILHADOS.
