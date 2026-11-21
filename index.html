@@ -4716,7 +4716,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #tFull{position:fixed!important;left:calc(10px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));width:calc(var(--us,1)*48px)!important;height:calc(var(--us,1)*48px)!important;padding:0!important;border:0!important;border-image:none!important;font-size:0!important;color:transparent!important;background:url(${IMGSRC.ui_botao_menu_tela_cheia_40x40}) 0 0/200% 100% no-repeat!important;image-rendering:pixelated;z-index:2}#tFull:active{background-position:100% 0!important}
 #setov{overflow-y:auto;overscroll-behavior:contain}#setov #sbox{max-height:92vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #netov,#netbox{overscroll-behavior:contain}#netbox{max-height:92vh;overflow-y:auto;touch-action:pan-y}
-body.dbg #menu #mFull{position:fixed;top:calc(8px + env(safe-area-inset-top,0px) + var(--us,1)*49px);right:calc(8px + env(safe-area-inset-right,0px))}
+#menu #mFull,#menu #mZoom{position:fixed;top:calc(8px + env(safe-area-inset-top,0px) + var(--us,1)*49px)}#menu #mFull{right:calc(8px + env(safe-area-inset-right,0px))}#menu #mZoom{right:calc(8px + env(safe-area-inset-right,0px) + var(--us,1)*40px + 9px)}
+body.dbg #menu #mFull{right:calc(8px + env(safe-area-inset-right,0px) + var(--us,1)*40px + 9px)}body.dbg #menu #mZoom{right:calc(8px + env(safe-area-inset-right,0px) + var(--us,1)*80px + 18px)}
 body.dbg #dbgList{top:calc(64px + var(--us,1)*49px + env(safe-area-inset-top,0px))}
 </style>`);
 $('title').insertAdjacentHTML('beforeend', '<button id="tFull" title="Tela cheia"></button>'); $('tFull').onclick = toggleFS;
