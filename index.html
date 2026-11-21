@@ -45,6 +45,7 @@ const dir8 = (dx, dy) => DIR8[Math.round(Math.atan2(dy, dx) / (Math.PI / 4) + 8)
 
 let _dn = null; addEventListener('pointerdown', e => { _dn = e.target; }, true);      // onde o ultimo toque COMECOU
 const outsideClose = (el, fn) => el.addEventListener('click', e => { if (e.target === el && _dn === el) fn(); });      // fecha ao tocar FORA da janela; o 'click' do toque que ABRIU (comecou noutro botao) e ignorado
+const UIC = n => { const s = typeof IMGSRC !== 'undefined' && (IMGSRC['ui_' + n] || IMGSRC['ic_' + n]); return s ? `<img class="uic" src="${s}" alt="">` : ''; };      // icone do jogo em linha (titulos de janela, precos): ui_<n> do kit de interface ou ic_<n> dos itens
 
 /* --- 08_config.js --- */
 /* ===== 08_config.js — POSICOES e NUMEROS DE AJUSTE (mapa 960x440): para layout/balanceamento edite so este arquivo =====
@@ -484,7 +485,7 @@ function eat(id) {
 function updateHunger(dt) {      // so apos o tutorial; com a fome zerada perde 1 de vida a cada FOME.dano s
   if (!GAME.tut || GAME.ui || GAME.fade || GAME.inf) return;
   const was = GAME.hunger; GAME.hunger = Math.max(0, GAME.hunger - FOME.taxa * fomeMul() * dt);
-  if (was > 25 && GAME.hunger <= 25) notify('Você está com fome — coma algo (🎒)', 3.5, '#ff5a4a');
+  if (was > 25 && GAME.hunger <= 25) notify('Você está com fome — coma algo', 3.5, '#ff5a4a');
   if (GAME.hunger > 0) { GAME.starve = 0; return; }
   if ((GAME.starve += dt) >= FOME.dano) { GAME.starve = 0; player.hp -= 1; say(player.x, player.y - 24, 'Fome! -1 vida', '#ff9090'); if (player.hp <= 0) die(); }
 }
@@ -513,6 +514,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .bscroll{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:3px;margin:2px 0 4px}.bscroll .bslots{margin:0}.bscroll.sq5{flex:none;height:calc(5*var(--sqc,56px) + 4*var(--sg,5px))}.bscroll.sq3{flex:none;height:calc(3*var(--sq,56px) + 2*var(--sg,5px))}
 .itemcard{margin-top:6px;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}.itemcard .ic{display:flex;gap:8px;align-items:flex-start}.itemcard .ic img{width:calc(44px*var(--ui,1));height:calc(44px*var(--ui,1));flex:none;image-rendering:pixelated;background:rgba(0,0,0,.25);border-radius:6px}.itemcard .ic b{font-size:calc(15px*var(--ui,1));color:#ffe28a;display:block}.itemcard small{display:block;line-height:1.4}.bact{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
 #bcap{min-height:16px;font-size:12px;color:#ffe28a;margin:2px 0}#bbau .bhint{opacity:.75;margin-top:2px}
+#bagp.fl #binv .bslots{grid-template-columns:repeat(var(--bpc,6),var(--sqf))}#bagp.fl #binv .bscroll .sl{width:var(--sqf);height:var(--sqf)}#bagp.fl #binv .bscroll .sl b{font-size:calc(var(--sqf)*.27)}#bagp.fl #binv .bscroll.sq3{height:calc(2*var(--sqf) + var(--sg,5px))}#bagp.fl #binv .hotrow{grid-template-columns:repeat(4,var(--sqh))}#bagp.fl #binv .hotrow .sl{width:var(--sqh);height:var(--sqh)}#bagp.fl #binv .hotrow .sl b{font-size:calc(var(--sqh)*.24)}#bagp.fl #binv{width:calc(var(--bpc,6)*var(--sqf) + (var(--bpc,6) - 1)*var(--sg,5px) + var(--us,1)*24px + 14px)}
+.bdiv{height:1px;background:rgba(0,0,0,.25);margin:0 0 5px}.uic{width:1.2em;height:1.2em;vertical-align:-.25em;margin-right:.3em;image-rendering:pixelated}
 @media (max-height:560px){#bbox .eqinfo>.res:last-child{display:none}}
 </style>`);
 document.body.insertAdjacentHTML('beforeend', '<div id="bagp"><div id="bbox" class="bx"></div><div id="bcol"><div id="binv" class="bx"></div><div id="bchao" class="bx"></div></div></div>');      // DUAS janelas simultaneas: bbox = boneco + item (nome, descricao, acoes); binv = barra rapida fixa + mochila (5x5 visiveis, rolavel)
@@ -526,23 +529,24 @@ function slotHTML(z, i, id, n, sd) {
   const eq = id in DUR, dur = eq && BAG[id] ? (z === 'h' ? DURV[id] : (typeof sd === 'number' ? sd : DUR[id])) / DUR[id] : 0;      // reservas na mochila: a durabilidade de cada uma
   return sqSlot(at, id, n, { on, k, broken: eq && !BAG[id], dur: eq ? dur : undefined, units: z === 'h' ? hotShow(id) : 0 });
 }
-const pesoCell = (peso, max) => `<div class="pesoc${peso >= max - .01 ? ' cheio' : ''}" title="Peso">⚖<br>${Math.round(peso)}/${max}kg<i><u style="width:${Math.min(100, Math.round(100 * peso / max))}%"></u></i></div>`;
+const BPF = { c: 6, get k() { return BPF.c / 4 + 2; } };      // com itens no chao: 6 colunas, 2 linhas visiveis
+const pesoCell = (peso, max) => `<div class="pesoc${peso >= max - .01 ? ' cheio' : ''}" title="Peso">${Math.round(peso)}/${max}kg<i><u style="width:${Math.min(100, Math.round(100 * peso / max))}%"></u></i></div>`;
 function renderBag() {
+  for (let k = 0; k < HB.length; k++) if (HB[k] && !(HB[k] in DUR) && !(BAG[HB[k]] > 0)) HB[k] = null;      // item que zerou (ex.: municao solta) sai da barra
   const L = bpList(), id = slotId(BP.sel), eq = id in DUR, tot = BP.slots + BP.bolsos, peso = bpPeso(), pct = Math.min(100, Math.round(100 * peso / BP.pesoMax));
   const occ = {}, hot = HB.map((h, i) => slotHTML('h', i, h, hotShow(h))).join(''), bag = Array.from({ length: tot }, (_, i) => { const e = L[i]; let sd; if (e && e.id in DUR) { const o = occ[e.id] = (occ[e.id] ?? -1) + 1; sd = bagUnitDur(e.id, o); } return slotHTML('b', i, e && e.id, e && e.n, sd); }).join('') + lockCells(tot, 12);
   const pos = { cabeca: [14, 24], torso: [14, 72], pernas: [14, 120], mochila: [154, 24], colete: [154, 72], pes: [154, 120] }, P = v => `calc(var(--us)*${v}px*var(--eqs,1))`;      // --eqs: escala do boneco (menor em telas baixas)
   const eqp = `<div class="eqp" style="width:${P(208)};height:${P(216)}"><div class="sil"></div>${EQ_SLOTS.map(([s, nm]) => { const [x, y] = pos[s], on = BP.sel && BP.sel.z === 'e' && BP.sel.i === s; return `<button class="es${on ? ' on' : ''}${EQP[s] ? ' f' : ''}" data-z="e" data-i="${s}" style="left:${P(x)};top:${P(y)}" title="${nm}">${EQP[s] ? `<img src="${iconURL(EQP[s])}">` : `<i class="dica d-${s}"></i>`}</button>`; }).join('')}<div class="alca" style="left:${P(40)};top:${P(176)}"><i style="width:calc((100% - ${P(12)})*${pct / 100})"></i><span>${peso.toFixed(1)}/${BP.pesoMax} kg</span></div></div>`;
   const dsel = id && EQUIP[id] ? `${EQUIP[id].def ? `Defesa +${Math.round(EQUIP[id].def * 100)}% ` : ''}${EQUIP[id].bolsos ? `+${EQUIP[id].bolsos} bolsos ` : ''}${EQUIP[id].slots ? `${EQUIP[id].peso} kg ` : ''}` : '';
   const nome = id ? ITEM[id].n + (eq && !BAG[id] ? ' (quebrado)' : '') : '';
-  $('bbox').innerHTML = `<div class="hd"><b>🎒 Mochila</b><button id="bclose">Fechar</button></div>
-    <div class="eqrow">${eqp}<div class="eqinfo"><div class="res">Defesa: <b>${Math.round(defTotal() * 100)}%</b><br>Peso: <b>${peso.toFixed(1)}/${BP.pesoMax} kg</b>${peso >= BP.pesoMax - .01 ? ' <span class="no">(cheio: não dá para coletar mais)</span>' : ''}</div>
-    <div class="res">Fome: <b>${Math.round(GAME.hunger)}%</b> <small>— ${GAME.hunger <= 0 ? 'passando fome!' : 'cace cervos e asse a carne na fogueira da base'}</small></div></div></div>
-    <div class="itemcard">${id ? `<div class="ic"><img src="${iconURL(id)}"><div><b>${nome}</b><small>${itemDesc(id)}${dsel}${EQUIP[id] || id in DUR ? '' : `${itemW(id)} kg cada · pilha ${STACK[id]}`}${eq && BAG[id] ? `Durabilidade ${DURV[id]}/${DUR[id]} — crie um novo na bancada quando quebrar.` : ''}</small></div></div>
-    <div class="bact">${EDIBLE[id] ? '<button data-a="eat">Comer</button>' : ''}${id === 'curativo' ? '<button data-a="heal">Usar curativo</button>' : ''}${CONSUM[id] ? '<button data-a="use">Usar</button>' : ''}${EQUIP[id] && BP.sel.z !== 'e' ? '<button data-a="equip">Equipar</button>' : ''}${BP.sel && BP.sel.z === 'e' ? '<button data-a="unequip">Remover</button>' : `<button data-a="drop">${eq ? 'Descartar' : AMMO_TIPOS.includes(id) ? 'Soltar 10' : 'Soltar 1'}</button>`}</div>` : '<small>Toque num item (ou num espaço de equipamento) para ver o nome, a descrição e as ações. Depois toque num destino para trocar de lugar.</small>'}</div>`;
-  $('bchao').innerHTML = chaoHTML(); $('bchao').style.display = $('bchao').innerHTML ? '' : 'none'; const cx = $('bchao').innerHTML ? 1 : 0; if ((BP.chaoX || 0) !== cx) { BP.chaoX = cx; window.bagSz && window.bagSz(); }      // com lista do chao: slots menores (nao achata a mochila)
-  $('binv').innerHTML = `<div class="hd"><b>Inventário</b><button id="bstack" style="margin-left:8px">Empilhar</button><span class="pesoh">⚖ ${peso.toFixed(1)}/${BP.pesoMax} kg</span></div>
-    <small>Barra rápida (fixa)</small><div class="bslots hotrow">${hot}</div>
-    <small>Mochila${BP.bolsos ? ' (+bolsos do colete)' : ''}</small><div class="bscroll sq3"><div class="bslots">${bag}</div></div>`;
+  $('bbox').innerHTML = `<div class="hd"><b>${UIC('mochila')}Mochila</b><button id="bclose">Fechar</button></div>
+    <div class="eqrow">${eqp}<div class="eqinfo"><div class="res">Defesa: <b>${Math.round(defTotal() * 100)}%</b></div>
+    <div class="res">Fome: <b>${Math.round(GAME.hunger)}%</b></div>
+    <div class="itemcard">${id ? `<div class="ic"><img src="${iconURL(id)}"><div><b>${nome}</b><small>${itemDesc(id)}${dsel}${eq && BAG[id] ? `<br>${tr('Durabilidade')} ${DURV[id]}/${DUR[id]}` : ''}</small></div></div>
+    <div class="bact">${EDIBLE[id] ? '<button data-a="eat">Comer</button>' : ''}${id === 'curativo' ? '<button data-a="heal">Usar curativo</button>' : ''}${CONSUM[id] ? '<button data-a="use">Usar</button>' : ''}${EQUIP[id] && BP.sel.z !== 'e' ? '<button data-a="equip">Equipar</button>' : ''}${!eq && STACK[id] > 1 ? `<button data-a="stack">${tr('Empilhar')}</button>` : ''}${BP.sel && BP.sel.z === 'e' ? '<button data-a="unequip">Remover</button>' : `<button data-a="drop">${eq ? 'Descartar' : AMMO_TIPOS.includes(id) ? 'Soltar 10' : 'Soltar 1'}</button>`}</div>` : ''}</div></div></div>`;
+  $('bchao').innerHTML = chaoHTML(); $('bchao').style.display = $('bchao').innerHTML ? '' : 'none'; const cx = $('bchao').innerHTML ? 1 : 0; $('bagp').classList.toggle('fl', !!cx); if ((BP.chaoX || 0) !== cx) { BP.chaoX = cx; window.bagSz && window.bagSz(); }      // com lista do chao: slots menores (nao achata a mochila)
+  $('binv').innerHTML = `<div class="bslots hotrow">${hot}</div><div class="bdiv"></div>
+    <div class="bscroll sq3"><div class="bslots">${bag}</div></div>`;
 }
 function exchange(a, b) {      // a = origem, b = destino ({z:'h'|'b', i}); desfaz se a mochila estourar
   const A = slotId(a); if (!A) return; const snap = HB.slice();
@@ -561,7 +565,7 @@ $('bagp').onclick = e => {
     if (s.z === 'e') { const cid = cur && cur.z !== 'e' ? slotId(cur) : null; if (cid && EQUIP[cid] && EQUIP[cid].s === s.i) { equipar(cid); BP.sel = null; } else BP.sel = EQP[s.i] && !(cur && cur.z === 'e' && cur.i === s.i) ? s : null; }
     else if (cur && cur.z === 'e') BP.sel = slotId(s) ? s : null;
     else if (cur && (cur.z !== s.z || cur.i !== s.i)) { exchange(cur, s); BP.sel = null; } else BP.sel = cur ? null : slotId(s) && (s.z !== 'a' || BAG[slotId(s)] > 0) ? s : null;
-  } else { const id = slotId(BP.sel), a = b.dataset.a; if (id) { if (a === 'eat') eat(id); else if (a === 'heal') useHeal(); else if (a === 'use' && CONSUM[id]) CONSUM[id](); else if (a === 'equip') { equipar(id); BP.sel = null; } else if (a === 'unequip') { desequipar(BP.sel.i); BP.sel = null; } else if (a === 'drop') { if (id in DUR) { const act = BP.sel.z === 'h', d = act ? takeActive(id) : takeBagUnit(id, bpList().slice(0, BP.sel.i).filter(e => e.id === id).length); dropGround(id, 1, player.x, player.y, d); if (!BAG[id]) { const k = HB.indexOf(id); if (k >= 0) HB[k] = null; } } else { const amt = Math.min(BAG[id] || 0, AMMO_TIPOS.includes(id) ? 10 : 1); BAG[id] -= amt; dropGround(id, amt); } /* soltar = o item cai no chao, perto de voce */ } } /* ferramenta descartada some da barra */ if (!slotId(BP.sel)) BP.sel = null; }
+  } else { const id = slotId(BP.sel), a = b.dataset.a; if (id) { if (a === 'stack') empilhar(); else if (a === 'eat') eat(id); else if (a === 'heal') useHeal(); else if (a === 'use' && CONSUM[id]) CONSUM[id](); else if (a === 'equip') { equipar(id); BP.sel = null; } else if (a === 'unequip') { desequipar(BP.sel.i); BP.sel = null; } else if (a === 'drop') { if (id in DUR) { const act = BP.sel.z === 'h', d = act ? takeActive(id) : takeBagUnit(id, bpList().slice(0, BP.sel.i).filter(e => e.id === id).length); dropGround(id, 1, player.x, player.y, d); if (!BAG[id]) { const k = HB.indexOf(id); if (k >= 0) HB[k] = null; } } else { const amt = Math.min(BAG[id] || 0, AMMO_TIPOS.includes(id) ? 10 : 1); BAG[id] -= amt; dropGround(id, amt); if (!(BAG[id] > 0)) { BAG[id] = 0; const k = HB.indexOf(id); if (k >= 0) HB[k] = null; } } /* soltar = o item cai no chao, perto de voce */ } } /* ferramenta descartada some da barra */ if (!slotId(BP.sel)) BP.sel = null; }
   renderBag();
 };
 const bagOpen = () => $('bagp').classList.contains('on');
@@ -570,7 +574,10 @@ function closeBag() { $('bagp').classList.remove('on'); GAME.ui = false; setMenu
 const toggleBag = () => bagOpen() ? closeBag() : openBag();
 addEventListener('keydown', e => { if (e.key === 'b' || e.key === 'B') toggleBag(); else if (e.key === 'Escape' && bagOpen()) closeBag(); });
 
-(function () { const upd = () => { const h = innerHeight, xl = BP.chaoX || 0, cw = document.getElementById('cv').getBoundingClientRect().width, us = cw >= 1700 ? 3 : cw >= 1100 ? 2 : 1,      /* mesma regra do --us da skin (evita ler o valor antigo na ordem dos listeners) */ r = document.documentElement.style; const ui = Math.max(1.12, Math.min(1.6, h / 380)); r.setProperty('--ui', ui.toFixed(3)); r.setProperty('--eqs', Math.max(.85, Math.min(1.5, h / 500)).toFixed(3)); r.setProperty('--sg', '5px'); r.setProperty('--sq', Math.max(xl ? 34 : 40, Math.min(110, Math.floor((h * .97 - 24 * us - 66 * ui - 50 - xl * (ui * 94 + 24)) / 4))) + 'px'); r.setProperty('--sqc', Math.max(36, Math.min(100, Math.floor((h * .97 - 24 * us - 66 * ui - 50 - xl * (ui * 94 + 24)) / 5))) + 'px'); }; addEventListener('resize', upd); window.bagSz = upd; upd(); })();      // --sq: lado do slot QUADRADO (cabe barra + 5x5 na altura da tela), --eqs: boneco
+(function () { const upd = () => { const h = innerHeight, cw = document.getElementById('cv').getBoundingClientRect().width, us = cw >= 1700 ? 3 : cw >= 1100 ? 2 : 1,      /* mesma regra do --us da skin */ r = document.documentElement.style; const ui = Math.max(1.12, Math.min(1.6, h / 380)), g = 5; r.setProperty('--ui', ui.toFixed(3)); r.setProperty('--eqs', (1.3 * Math.max(.85, Math.min(1.5, h / 500))).toFixed(3)); r.setProperty('--sg', g + 'px');
+  r.setProperty('--sq', Math.max(40, Math.min(110, Math.floor((h * .97 - 24 * us - 46) / 4))) + 'px'); r.setProperty('--sqc', Math.max(36, Math.min(100, Math.floor((h * .97 - 24 * us - 66 * ui - 50) / 5))) + 'px');
+  const fh = ui * 104 + 22, sqf = Math.max(36, Math.min(96, Math.floor((h * .97 - 24 * us - 34 - fh - 3 * g) / BPF.k))); r.setProperty('--sqf', sqf + 'px'); r.setProperty('--sqh', ((BPF.c * sqf + (BPF.c - 4) * g) / 4).toFixed(1) + 'px'); };      // --sq: slot sem lista do chao (barra + 3 linhas); --sqf/--sqh: com a lista do chao (BPF.c colunas; a barra rapida cresce ate a mesma largura)
+  addEventListener('resize', upd); window.bagSz = upd; upd(); })();
 
 /* --- 24_equip.js --- */
 /* ===== 24_equip.js — equipamentos (machado, pistola, arco): so funcionam fixados na barra rapida e EQUIPADOS (GAME.weap: uma arma na mao, mostrada ao lado da barra; o machado e uma delas); gastam durabilidade; quebram e sao refeitos na bancada ===== */
@@ -597,7 +604,7 @@ function giveEquip(id, dur) {      // dur = durabilidade da peca (ao pegar do ba
   if (BAG[id] > 0) { const a = spareOf(id); BAG[id]++; a.push(dur ?? DUR[id]); notify(`${ITEM[id].n}: ${BAG[id]} unidades (a nova fica de reserva, com durabilidade cheia)`, 3); return; }      // ja tem: mais uma unidade de reserva (entra em uso quando a atual quebrar)
   BAG[id] = 1; SPARE[id] = []; DURV[id] = dur ?? DUR[id]; let k = HB.indexOf(id); if (k < 0 && (k = HB.indexOf(null)) >= 0) HB[k] = id;
   if ((id in MELEE_ARMAS || id === 'vara') && !eqOk(GAME.weap)) GAME.weap = id;      // sem arma na mao: o machado novo ja vem equipado
-  notify(HB.includes(id) ? `${ITEM[id].n} novo na barra rápida` : `${ITEM[id].n} na mochila — fixe na barra rápida (🎒) para usar`, 3);
+  notify(HB.includes(id) ? `${ITEM[id].n} novo na barra rápida` : `${ITEM[id].n} na mochila — fixe na barra rápida para usar`, 3);
 }
 const pinFree = id => { if (!HB.includes(id)) { const k = HB.indexOf(null); if (k >= 0) HB[k] = id; } };      // fixa na barra, se houver slot livre
 const canEquip = id => BAG[id] > 0 ? bpRoom(id) >= 1 : (HB.includes(id) || HB.includes(null) || bpRoom(id) >= 1);      // 1a unidade: slot da barra ou espaco; unidades extras ocupam espaco na mochila (pilha de 1)
@@ -683,7 +690,7 @@ function aimTarget(R) {      // alvo mais proximo no alcance: zumbi; sem zumbis,
   return best;
 }
 function armed() {      // tem arma na barra e municao? (avisos so quando acabou de vez; troca sozinho para outra arma com municao)
-  if (!eqOk(GAME.weap) && !pickWeapon()) { if (!GUN.warn) { notify('Sem arma na barra rápida — fixe uma (🎒) ou crie na bancada', 2.5); GUN.warn = 4; } return false; }
+  if (!eqOk(GAME.weap) && !pickWeapon()) { if (!GUN.warn) { notify('Sem arma na barra rápida — fixe uma ou crie na bancada', 2.5); GUN.warn = 4; } return false; }
   const w = WEAP[GAME.weap];
   if (!BAG[w.ammo] && !GAME.inf) {
     const alt = Object.keys(WEAP).find(k => k !== GAME.weap && !WEAP[k].thrown && eqOk(k) && BAG[WEAP[k].ammo]);      /* a lanca (arremesso) nunca entra sozinha quando acaba a municao */ if (alt) { GAME.weap = alt; return true; }
@@ -787,7 +794,7 @@ function updateAxe(dt) {
   if (S === EXP) for (const h of S.npcs || []) { if (!h.vn || !h.hostil || h.dead) continue; const d = gdist(player.x, player.y, h.x, h.y); if (d < AX.combat + h.r && d < bd) { best = h; bd = d; isZ = true; } }      // saqueadores levam golpe
   let isA = false; for (const a of S.animals || []) { if (a.fly) continue; const d = gdist(player.x, player.y, a.x, a.y); if (d < AX.combat + 9 && d < bd) { best = a; bd = d; isA = true; isZ = false; } }      // bichos (vaca/cervo) tambem levam golpe
   const nodeT = !!best && !isZ && !isA, tool = nodeT && has && (!hid || MELEE[mk(hid)].node < MELEE.axe.node) ? 'machado' : hid, M = tool ? MELEE[mk(tool)] : MELEE.mao; AX.cd = M.cd; if (tool === 'lanca') STAB.t = .22;      // perto de arvore/pedra o machado entra sozinho, a menos que a arma na mao corte melhor (marreta)
-  if (!tool && !AX.warn) { AX.warn = 1; notify(has ? 'Machadinha não equipada — toque no slot dele (usando as mãos)' : BAG.machado ? 'Machadinha fora da barra — usando as mãos (fixe-o em 🎒)' : 'Sem arma branca — usando as mãos: lento e fraco', 3); }
+  if (!tool && !AX.warn) { AX.warn = 1; notify(has ? 'Machadinha não equipada — toque no slot dele (usando as mãos)' : BAG.machado ? 'Machadinha fora da barra — usando as mãos (fixe na barra rápida)' : 'Sem arma branca — usando as mãos: lento e fraco', 3); }
   if (!best) return;
   if (!player.moving) player.d8 = dir8(best.x - player.x, (best.y - player.y) * 2);
   if (tool && !isA && (tool !== 'lanca' || (STAB.n = (STAB.n | 0) + 1) % 2 === 0)) wear(tool);      /* a lanca gasta 1 de durabilidade a cada 2 estocadas */      // a arma gasta em zumbis, arvores e pedras (nao no ar, nem em bichos ou saques)
@@ -960,8 +967,8 @@ function upgrade(id) {
 }
 const MARK = { x: 0, y: 0, t: 0 };      // anel dourado pulsante que mostra ONDE fica a estrutura recem-construida
 const DICAS = {
-  bau: { at: CHEST, t: ['📦 Baú construído', 'Chest built'], h: ['O <b>baú</b> fica no pátio, <b>na frente da pilastra da cobertura do posto</b> (marcado com o círculo dourado).<br>• Chegue perto e use <b>Abrir baú</b> (ou E).<br>• Toque num item da mochila para <b>guardar</b> e num espaço para <b>pegar</b> de volta.<br>• A mochila tem espaço e peso limitados: guarde aqui o que não vai levar nas expedições.<br>• <b>Receitas e melhorias usam também o que está no baú</b>, então não precisa tirar nada para construir.<br>• Em Melhorias, o baú cresce: 8 → 14 → 20 espaços.', 'The <b>chest</b> stands in the yard, <b>in front of the gas-station canopy pillar</b> (gold circle).<br>• Get close and use <b>Open chest</b> (or E).<br>• Tap a backpack item to <b>store</b> it and a slot to <b>take</b> it back.<br>• Your backpack has limited space and weight: keep here what you will not take on expeditions.<br>• <b>Recipes and upgrades also use what is in the chest</b>, so you do not have to take anything out to build.<br>• Under Upgrades the chest grows: 8 → 14 → 20 slots.'] },
-  solda: { at: SOLDA, t: ['🔥 Estação de solda construída', 'Welding station built'], h: ['A <b>estação de solda</b> fica no pátio, <b>à direita da casa, perto da cobertura do posto</b> (círculo dourado).<br>• Chegue perto e use <b>Estação de solda</b> (ou E): é lá que você a usa, não na casa.<br>• Cria <b>chapas de aço</b>, <b>cartuchos</b> e a <b>espingarda</b>; com a planta, o <b>fuzil</b> e a munição dele.<br>• <b>Repara</b> ferramentas e armas gastas (+50% de durabilidade) — precisa de um <b>Martelo</b>.<br>• A máquina é sólida: contorne-a. Ela trabalha com faíscas enquanto cria ou repara.', 'The <b>welding station</b> stands in the yard, <b>right of the house, near the gas-station canopy</b> (gold circle).<br>• Get close and use <b>Welding Station</b> (or E): that is where you use it, not in the house.<br>• Makes <b>steel plates</b>, <b>shells</b> and the <b>shotgun</b>; with the blueprint, the <b>rifle</b> and its ammo.<br>• <b>Repairs</b> worn tools and weapons (+50% durability) — needs a <b>Hammer</b>.<br>• The machine is solid: walk around it. It works with sparks while crafting or repairing.'] } };
+  bau: { at: CHEST, t: ['Baú construído', 'Chest built'], h: ['O <b>baú</b> fica no pátio, <b>na frente da pilastra da cobertura do posto</b> (marcado com o círculo dourado).<br>• Chegue perto e use <b>Abrir baú</b> (ou E).<br>• Toque num item da mochila para <b>guardar</b> e num espaço para <b>pegar</b> de volta.<br>• A mochila tem espaço e peso limitados: guarde aqui o que não vai levar nas expedições.<br>• <b>Receitas e melhorias usam também o que está no baú</b>, então não precisa tirar nada para construir.<br>• Em Melhorias, o baú cresce: 8 → 14 → 20 espaços.', 'The <b>chest</b> stands in the yard, <b>in front of the gas-station canopy pillar</b> (gold circle).<br>• Get close and use <b>Open chest</b> (or E).<br>• Tap a backpack item to <b>store</b> it and a slot to <b>take</b> it back.<br>• Your backpack has limited space and weight: keep here what you will not take on expeditions.<br>• <b>Recipes and upgrades also use what is in the chest</b>, so you do not have to take anything out to build.<br>• Under Upgrades the chest grows: 8 → 14 → 20 slots.'] },
+  solda: { at: SOLDA, t: ['Estação de solda construída', 'Welding station built'], h: ['A <b>estação de solda</b> fica no pátio, <b>à direita da casa, perto da cobertura do posto</b> (círculo dourado).<br>• Chegue perto e use <b>Estação de solda</b> (ou E): é lá que você a usa, não na casa.<br>• Cria <b>chapas de aço</b>, <b>cartuchos</b> e a <b>espingarda</b>; com a planta, o <b>fuzil</b> e a munição dele.<br>• <b>Repara</b> ferramentas e armas gastas (+50% de durabilidade) — precisa de um <b>Martelo</b>.<br>• A máquina é sólida: contorne-a. Ela trabalha com faíscas enquanto cria ou repara.', 'The <b>welding station</b> stands in the yard, <b>right of the house, near the gas-station canopy</b> (gold circle).<br>• Get close and use <b>Welding Station</b> (or E): that is where you use it, not in the house.<br>• Makes <b>steel plates</b>, <b>shells</b> and the <b>shotgun</b>; with the blueprint, the <b>rifle</b> and its ammo.<br>• <b>Repairs</b> worn tools and weapons (+50% durability) — needs a <b>Hammer</b>.<br>• The machine is solid: walk around it. It works with sparks while crafting or repairing.'] } };
 function dicaEstrutura(id) {      // cartao unico por estrutura (GAME.dicas, entra no save): fecha o painel, mostra a dica e marca o lugar
   if (GAME.dicas[id]) return; GAME.dicas[id] = 1; const d = DICAS[id]; closePanel(); MARK.x = d.at.x; MARK.y = d.at.y; MARK.t = 12; if (GAME.tut && GAME.tut2 !== 'done') return; tutCard(T2(d.t[0], d.t[1]), T2(d.h[0], d.h[1]), T2('Entendi', 'Got it'), null);
 }
@@ -993,23 +1000,23 @@ document.head.insertAdjacentHTML('beforeend', `<style>#panel{position:fixed;inse
 .bx button:disabled{opacity:.35}.bx .tabs{display:flex;gap:6px;margin-bottom:6px}.bx .tabs .on{background:#4a5d3b}
 .bx .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #2c3626}
 .bx small{opacity:.85}.bx .no{color:#ff8a7a}.bx .res{padding:6px 0}</style>`);
-document.body.insertAdjacentHTML('beforeend', '<div id="panel"><div id="pbox" class="bx"><div class="hd"><b>🏠 Casa</b><button id="pclose">✕</button></div><div class="tabs"><button data-t="craft">Bancada</button><button data-t="upg">Melhorias</button><button data-t="solda" id="ptsolda" style="display:none">Solda</button></div><div id="pbody"></div></div></div>');
+document.body.insertAdjacentHTML('beforeend', '<div id="panel"><div id="pbox" class="bx"><div class="hd"><b>Casa</b><button id="pclose">✕</button></div><div class="tabs"><button data-t="craft">Bancada</button><button data-t="upg">Melhorias</button><button data-t="solda" id="ptsolda" style="display:none">Solda</button></div><div id="pbody"></div></div></div>');
 function renderPanel() {
   const cost = c => Object.entries(c).map(([k, v]) => `<span class="chip ${GAME.inf || haveN(k) >= v ? '' : 'no'}" title="${ITEM[k].n}"><img src="${iconURL(k)}">${v}</span>`).join('');      // chips com icone (vermelho = falta)
   const row = (ic, t, d, c, attr, ok, lb) => `<div class="row${lb === 'Bloqueado' ? ' lk' : ''}"><img class="ic" src="${iconURL(ic)}"><div class="tx"><b>${t}</b><small>${d}</small><div class="cost">${c}</div></div><button ${attr} ${ok ? '' : 'disabled'}>${lb}</button></div>`;
   const rows = PANEL.tab === 'craft' || PANEL.tab === 'solda'
     ? (() => {
-      const unl = r => !r.bp || GAME.plantas[r.bp], lk = r => row(r.id, `🔒 ${r.n}`, `Requer a Planta: ${bpName(r.bp)} (achada em construções ou vendida pelo comerciante)`, '', 'disabled', false, 'Bloqueado'), part = f => RECIPES.filter(f).map(r => unl(r) ? rr(r) : lk(r)).join(''),
+      const unl = r => !r.bp || GAME.plantas[r.bp], lk = r => row(r.id, `${UIC('cadeado')}${r.n}`, `Requer a Planta: ${bpName(r.bp)} (achada em construções ou vendida pelo comerciante)`, '', 'disabled', false, 'Bloqueado'), part = f => RECIPES.filter(f).map(r => unl(r) ? rr(r) : lk(r)).join(''),
         study = Object.keys(PLANTAS).filter(k => BAG[k] > 0).map(k => row(k, `Estudar ${ITEM[k].n}`, 'Consome a planta e libera a criação para sempre.', '', `data-p="${k}"`, true, 'Estudar')).join('');
       const rr = r => { const own = r.uniq && BAG[r.id], out = r.base + r.bonus * UP.oficina; return row(r.id, `${r.n} ×${out} <span class="have">${T2('Você tem', 'You have')} ${haveN(r.id) + (Object.values(EQP).includes(r.id) ? 1 : 0)}</span>`, r.d + (r.once && BAG[r.id] ? ` <b>Durabilidade ${DURV[r.id]}/${DUR[r.id]}</b>` : ''), cost(r.cost), `data-c="${r.id}"`, canPay(r.cost) && !own && (r.once ? canEquip(r.id) : roomFor(r.id) >= out), own ? 'Feito' : (!r.once && roomFor(r.id) < out) ? (STACK[r.id] ? 'Mochila cheia' : 'Carga cheia') : 'Criar'); };
       const rep = Object.keys(DUR).filter(k => BAG[k] > 0 && DURV[k] < DUR[k]).map(k => row(k, `Reparar ${ITEM[k].n}`, `+50% de durabilidade (${DURV[k]}/${DUR[k]})` + (BAG.martelo ? '' : ' — precisa de Martelo'), cost(REPAIR), `data-r="${k}"`, BAG.martelo > 0 && canPay(REPAIR), 'Reparar')).join('');
-      return PANEL.tab === 'solda' ? `<div class="sec">🔥 ${tr('Estação de solda')}</div>` + part(r => r.st) + rep : study + `<div class="tabs sub">${SUBS.map(([k, pt, en]) => `<button data-sub="${k}" class="${PANEL.sub === k ? 'on' : ''}${craftSubBlink(k) ? ' tutp' : ''}">${T2(pt, en)}</button>`).join('')}</div>` + part(r => !r.st && catOf(r) === PANEL.sub) + (UP.solda ? `<small class="sec">${T2('Chapas de aço, armas pesadas, cartuchos e reparos: use a Estação de solda no pátio.', 'Steel plates, heavy weapons, shells and repairs: use the Welding Station in the yard.')}</small>` : '<small class="sec">Construa a Estação de solda (aba Melhorias) para chapas de aço, armas pesadas, cartuchos e reparos.</small>');
+      return PANEL.tab === 'solda' ? `<div class="sec">${UIC('maquina_solda')}${tr('Estação de solda')}</div>` + part(r => r.st) + rep : study + `<div class="tabs sub">${SUBS.map(([k, pt, en]) => `<button data-sub="${k}" class="${PANEL.sub === k ? 'on' : ''}${craftSubBlink(k) ? ' tutp' : ''}">${T2(pt, en)}</button>`).join('')}</div>` + part(r => !r.st && catOf(r) === PANEL.sub) + (UP.solda ? `<small class="sec">${T2('Chapas de aço, armas pesadas, cartuchos e reparos: use a Estação de solda no pátio.', 'Steel plates, heavy weapons, shells and repairs: use the Welding Station in the yard.')}</small>` : '<small class="sec">Construa a Estação de solda (aba Melhorias) para chapas de aço, armas pesadas, cartuchos e reparos.</small>');
     })()
-    : Object.entries(UPG).filter(([id]) => id !== 'helicoptero' || HELI_CFG.ativa).map(([id, u]) => { if (u.bp && !GAME.plantas[u.bp]) return row('up_' + id, `🔒 ${u.n}`, `Requer a Planta: ${bpName(u.bp)} (achada em construções ou vendida pelo comerciante)`, '', 'disabled', false, 'Bloqueado'); const L = UP[id], mx = L >= u.max; return row('up_' + id, `${u.n} — nível ${L}/${u.max}`, u.d, mx ? 'Nível máximo' : cost(u.cost(L)), `data-u="${id}"`, !mx && canPay(u.cost(L)), mx ? 'Máx.' : 'Melhorar'); }).join('');
-  $('pbody').innerHTML = tutPanelHint() + `<div class="res"><div class="reshd">${T2('Material disponível (mochila + baú)', 'Available material (backpack + chest)')}</div><div class="reschips">${RES.map(k => `<span class="chip ${haveN(k) ? '' : 'zero'}" title="${ITEM[k].n}"><img src="${iconURL(k)}">${haveN(k)}</span>`).join('')}</div><small>${T2('Receitas e melhorias usam o que está na mochila e no baú da base; o resultado vai para a mochila.', 'Recipes and upgrades use what is in the backpack and the base chest; the result goes to the backpack.')}</small></div>${rows}`;
+    : Object.entries(UPG).filter(([id]) => id !== 'helicoptero' || HELI_CFG.ativa).map(([id, u]) => { if (u.bp && !GAME.plantas[u.bp]) return row('up_' + id, `${UIC('cadeado')}${u.n}`, `Requer a Planta: ${bpName(u.bp)} (achada em construções ou vendida pelo comerciante)`, '', 'disabled', false, 'Bloqueado'); const L = UP[id], mx = L >= u.max; return row('up_' + id, `${u.n} — nível ${L}/${u.max}`, u.d, mx ? 'Nível máximo' : cost(u.cost(L)), `data-u="${id}"`, !mx && canPay(u.cost(L)), mx ? 'Máx.' : 'Melhorar'); }).join('');
+  $('pbody').innerHTML = tutPanelHint() + `<div class="res"><div class="reshd">${T2('Material disponível', 'Available material')}</div><div class="reschips">${RES.map(k => `<span class="chip ${haveN(k) ? '' : 'zero'}" title="${ITEM[k].n}"><img src="${iconURL(k)}">${haveN(k)}</span>`).join('')}</div></div>${rows}`;
   document.querySelectorAll('#pbody button[data-c]').forEach(b => b.classList.toggle('tutp', craftBlink(b.dataset.c)));      // tutorial: Corda e depois Machadinha piscam
   { const t2 = GAME.tut && GAME.tut2 === 'bau'; document.querySelectorAll('#pbox > .tabs button[data-t="upg"]').forEach(b => b.classList.toggle('tutp', t2 && PANEL.tab !== 'upg')); document.querySelectorAll('#pbody button[data-u="bau"]').forEach(b => b.classList.toggle('tutp', t2)); }
-  document.querySelectorAll('#pbox > .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === PANEL.tab)); $('ptsolda').style.display = UP.solda ? '' : 'none'; $('pbox').querySelector('.hd b').textContent = PANEL.tab === 'solda' ? '🔥 ' + tr('Estação de solda') : '🏠 Casa';
+  document.querySelectorAll('#pbox > .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === PANEL.tab)); $('ptsolda').style.display = UP.solda ? '' : 'none'; $('pbox').querySelector('.hd b').innerHTML = PANEL.tab === 'solda' ? UIC('maquina_solda') + tr('Estação de solda') : tr('Casa');
 }
 function openPanel(tab) { if (netGate(() => openPanel(tab))) return; if (tab) PANEL.tab = tab; if (tab === 'solda' && MARK.x === SOLDA.x) MARK.t = 0; for (const k in KEY) KEY[k] = false; GAME.ui = true; tutEvent('open'); $('panel').classList.add('on'); renderPanel(); setMenu(); }
 outsideClose($('panel'), () => closePanel());
@@ -1244,8 +1251,8 @@ function renderBau() {
   const hot = HB.map((id, i) => { if (!id) return sqSlot(hs(i), null, 0, { k: kn(i) }); const eq = id in DUR; return sqSlot(hs(i), id, BAG[id] || 0, { k: kn(i), dur: eq ? (BAG[id] ? DURV[id] / DUR[id] : 0) : undefined, units: BAG[id], broken: eq && !BAG[id] }); }).join('');
   const bl = bpList(), tot = BP.slots + BP.bolsos, bp = Array.from({ length: tot }, (_, i) => sqSlot(`data-k="b" data-i="${i}"`, bl[i] && bl[i].id, bl[i] && bl[i].n)).join('') + lockCells(tot, 12);
   const n = bauN(), cs = Array.from({ length: n }, (_, i) => { const sl = BAU.slots[i]; return sqSlot(`data-k="c" data-i="${i}"`, sl && sl.id, sl && sl.n, sl && sl.id in DUR ? { dur: (sl.dur ?? DUR[sl.id]) / DUR[sl.id] } : {}); }).join('') + lockCells(n);
-  $('bcinv').innerHTML = `<div class="hd"><b>Inventário</b><span class="pesoh">⚖ ${bpPeso().toFixed(1)}/${BP.pesoMax} kg</span></div><small>Toque para guardar no baú</small><div class="bslots hotrow">${hot}</div><div class="bscroll sq3"><div class="bslots">${bp}</div></div>`;
-  $('bbau').innerHTML = `<div class="hd"><b>📦 Baú ${BAU.slots.filter(Boolean).length}/${n}</b><button id="bauclose">Fechar</button></div><div id="bcap">${BAU.last || '&nbsp;'}</div><div class="bscroll sq5"><div class="bslots">${cs}</div></div><small class="bhint">Toque no baú para pegar de volta (nível ${UP.bau}/3).</small>`;
+  $('bcinv').innerHTML = `<div class="hd"><b>Inventário</b></div><div class="bslots hotrow">${hot}</div><div class="bscroll sq3"><div class="bslots">${bp}</div></div>`;
+  $('bbau').innerHTML = `<div class="hd"><b>Baú ${BAU.slots.filter(Boolean).length}/${n}</b><button id="bauclose">Fechar</button></div><div id="bcap">${BAU.last || '&nbsp;'}</div><div class="bscroll sq5"><div class="bslots">${cs}</div></div>`;
 }
 function openChest() { if (MARK.x === CHEST.x) MARK.t = 0; if (GAME.ui || GAME.fade || !UP.bau) return; if (netGate(openChest)) return; for (const k in KEY) KEY[k] = false; GAME.ui = true; BAU.last = ''; $('bauov').style.display = 'flex'; renderBau(); setMenu(); }
 function closeBau() { if (!bauOpen()) return; $('bauov').style.display = 'none'; GAME.ui = false; setMenu(); netUngate(); }      // netGate/netUngate: trava da base no multijogador (95_rede_b)
@@ -2656,7 +2663,7 @@ function tutLine() {
   if (s === 'ride') return `8/10 · Volte ao carro! ${ROAD.horde ? 'A horda chegou!' : Math.max(0, Math.ceil(ROAD_T - ROAD.t)) + 's'}\nToque em "Voltar à base" perto do Volga marcado`;
   if (s === 'craft') return BAG.corda >= 1 ? '9/10 · Agora crie a Machadinha\nEntre na casa → Bancada → aba Armas e ferramentas (4 madeiras, 3 pedras, 1 corda)' : '9/10 · Crie a Corda e depois o Machadinha\nEntre na casa → Bancada: Corda em Suprimentos (2 Panos), Machadinha em Armas e ferramentas';
   if (s === 'night') return '10/10 · Fim do dia\nToque em "Pular dia": anoitece e vem uma horda';
-  if (s === 'fight') return player.hp <= player.hpMax * .4 ? 'Vida baixa! Use o curativo\n' + (HB.includes('curativo') ? `Toque no slot ${HB.indexOf('curativo') + 1} (ou tecla ${HB.indexOf('curativo') + 1})` : 'Abra a mochila 🎒 e fixe o curativo na barra') : '10/10 · Horda! Segure o botão azul de mira (ou F) para mirar\nQuando as linhas se fecham o tiro é preciso; desvie dos zumbis';
+  if (s === 'fight') return player.hp <= player.hpMax * .4 ? 'Vida baixa! Use o curativo\n' + (HB.includes('curativo') ? `Toque no slot ${HB.indexOf('curativo') + 1} (ou tecla ${HB.indexOf('curativo') + 1})` : 'Abra a mochila e fixe o curativo na barra') : '10/10 · Horda! Segure o botão azul de mira (ou F) para mirar\nQuando as linhas se fecham o tiro é preciso; desvie dos zumbis';
   return '';
 }
 function tutTarget() {                 // ponto do mundo a marcar neste passo (base ou expedicao)
@@ -2690,7 +2697,7 @@ function tutUpdate(dt) {
   else if (st === 'stone' && BAG.pedra >= 3) { tutGo('car'); notify('Pedra ok!', 2); tutDlg([['Falta a corda, e ela sai de 2 Panos. Pano só se acha em expedição.', 'The rope is still missing, and it takes 2 Cloths. Cloth only turns up on expeditions.'], ['Vá até o Volga marcado e saia em expedição. Procure o quadrado piscando e segure o botão {ACT} para vasculhar.', 'Go to the marked Volga and head out. Find the blinking square and hold the {ACT} button to search.']]); }
   else if (st === 'loot' && BAG.pano >= 2) { tutGo('back'); notify('Pano ok!', 2); tutDlg([['Pano no bolso! Volte ao Volga e toque em "Voltar à base".', 'Cloth in the bag! Back to the Volga and tap "Back to base".']]); }
   else if (st === 'craft' && BAG.machado > 0) { tutGo('night'); notify('Machadinha criada! Agora ela corta árvores e fere zumbis', 4); tutDlg([['Agora sim, uma machadinha de verdade! Ela corta árvores bem mais rápido e também fere zumbis.', 'Now that is a real hatchet! It chops trees much faster and also hurts zombies.'], ['Quando o dia acabar, vem uma horda. Toque em "Pular dia" para anoitecer e defenda a base.', 'When the day ends a horde comes. Tap "Skip day" to bring the night and defend the base.']]); }
-  if (st === 'car' && VOLGA.near && !TUT.card && !TUT.carSeen) { TUT.carSeen = true; tutCard('🚗 Expedição', 'Para o machado falta <b>Pano</b> (2 Panos = 1 Corda).<br>• Na expedição, procure o <b>quadrado piscando</b> sobre carros e containers e <b>segure o botão vermelho de ação</b> (ou Espaço) perto deles até o círculo encher<br>• Depois volte ao Volga<br>Toque em <b>Sair em expedição</b>.', 'Entendi'); }
+  if (st === 'car' && VOLGA.near && !TUT.card && !TUT.carSeen) { TUT.carSeen = true; tutCard('Expedição', 'Para o machado falta <b>Pano</b> (2 Panos = 1 Corda).<br>• Na expedição, procure o <b>quadrado piscando</b> sobre carros e containers e <b>segure o botão vermelho de ação</b> (ou Espaço) perto deles até o círculo encher<br>• Depois volte ao Volga<br>Toque em <b>Sair em expedição</b>.', 'Entendi'); }
   if (st === 'fight') {
     if (GAME.state === 'DAY') tutGo('night');                                                       // morreu: tenta de novo
     else if (BAG.municao + BAG.flecha === 0 && Z.length) { BAG.municao = 6; notify('Munição de emergência (tutorial)', 3); }
@@ -2945,9 +2952,9 @@ function closeTrade() { TRD.open = false; GAME.ui = false; $('trade').classList.
 function renderTrade() {
   $('tport').style.display = 'block';
   if (TRD.mode === 'visita') return renderVisita();
-  const ic = k => `<img src="${iconURL(k)}">`; $('tname').textContent = tr('Comerciante'); $('tcoins').textContent = `🪙 ${GAME.coins}`;
-  const buy = TROCA.compra.map(([k, q, p]) => { const ok = GAME.coins >= p && roomFor(k) >= q; return `<div class="row">${ic(k)}<span>${ITEM[k].n} ×${q}</span><b>🪙 ${p}</b><button data-b="${k}" ${ok ? '' : 'disabled'}>${tr('Comprar')}</button></div>`; }).join('');
-  const sell = TROCA.venda.filter(([k]) => BAG[k] > 0).map(([k, p]) => `<div class="row">${ic(k)}<span>${ITEM[k].n} (${BAG[k]})</span><b>🪙 ${p}</b><button data-s="${k}">${tr('Vender')} 1</button></div>`).join('') || `<small>${tr('Nada para vender.')}</small>`;
+  const ic = k => `<img src="${iconURL(k)}">`; $('tname').textContent = tr('Comerciante'); $('tcoins').innerHTML = `${UIC('moeda')}${GAME.coins}`;
+  const buy = TROCA.compra.map(([k, q, p]) => { const ok = GAME.coins >= p && roomFor(k) >= q; return `<div class="row">${ic(k)}<span>${ITEM[k].n} ×${q}</span><b>${UIC('moeda')}${p}</b><button data-b="${k}" ${ok ? '' : 'disabled'}>${tr('Comprar')}</button></div>`; }).join('');
+  const sell = TROCA.venda.filter(([k]) => BAG[k] > 0).map(([k, p]) => `<div class="row">${ic(k)}<span>${ITEM[k].n} (${BAG[k]})</span><b>${UIC('moeda')}${p}</b><button data-s="${k}">${tr('Vender')} 1</button></div>`).join('') || `<small>${tr('Nada para vender.')}</small>`;
   $('tbody').innerHTML = `<div class="sec">${tr('Comprar')}</div>${buy}<div class="sec">${tr('Vender')}</div>${sell}`;
 }
 $('tclose').onclick = closeTrade;
@@ -3014,9 +3021,9 @@ addEventListener('keydown', e => { if (MCUT.skip && CUT.on && CUT.t > .8 && [' '
 const offerOf = s => MERC.pool[s.t][s.k];
 function canBuy(o) { return GAME.coins >= o.price && (o.equip ? canEquip(o.equip) : o.items.every(([k, q]) => roomFor(k) >= q)); }
 function renderVisita() {
-  $('tname').textContent = MERC.nome; $('tport').style.display = 'block'; $('tcoins').textContent = `🪙 ${GAME.coins}`; const star = ['★', '★★', '★★★'];
+  $('tname').textContent = MERC.nome; $('tport').style.display = 'block'; $('tcoins').innerHTML = `${UIC('moeda')}${GAME.coins}`; const star = ['★', '★★', '★★★'];
   $('tbody').innerHTML = `<div class="sec">${tr('Hoje ele traz 3 ofertas')}</div>` + GAME.merch.offers.map((s, i) => { const o = offerOf(s), ic = o.equip || o.items[0][0], what = o.equip ? '' : o.items.map(([k, q]) => `${ITEM[k].n} ×${q}`).join(', ');
-    return `<div class="row"><img src="${iconURL(ic)}"><span><b>${tr(o.n)}</b> <small>${star[s.t]}</small>${what && o.items.length > 1 ? `<br><small>${what}</small>` : ''}</span><b>🪙 ${o.price}</b><button data-o="${i}" ${!s.sold && canBuy(o) ? '' : 'disabled'}>${s.sold ? tr('Vendido') : tr('Comprar')}</button>${s.sold && IMGSRC.ui_carimbo_vendido ? `<img class="stamp" src="${IMGSRC.ui_carimbo_vendido}">` : ''}</div>`; }).join('') + (GAME.mapaOk ? '' : (e => `<div class="row"><img src="${iconURL('mapa_sobreviventes')}"><span><b>${tr(e.n)}</b> <small>★★★★</small><br><small>${tr(e.d)}</small></span><b>🪙 ${e.price}</b><button data-o="9" ${GAME.coins >= e.price ? '' : 'disabled'}>${tr('Comprar')}</button></div>`)(MERC.especial));
+    return `<div class="row"><img src="${iconURL(ic)}"><span><b>${tr(o.n)}</b> <small>${star[s.t]}</small>${what && o.items.length > 1 ? `<br><small>${what}</small>` : ''}</span><b>${UIC('moeda')}${o.price}</b><button data-o="${i}" ${!s.sold && canBuy(o) ? '' : 'disabled'}>${s.sold ? tr('Vendido') : tr('Comprar')}</button>${s.sold && IMGSRC.ui_carimbo_vendido ? `<img class="stamp" src="${IMGSRC.ui_carimbo_vendido}">` : ''}</div>`; }).join('') + (GAME.mapaOk ? '' : (e => `<div class="row"><img src="${iconURL('mapa_sobreviventes')}"><span><b>${tr(e.n)}</b> <small>★★★★</small><br><small>${tr(e.d)}</small></span><b>${UIC('moeda')}${e.price}</b><button data-o="9" ${GAME.coins >= e.price ? '' : 'disabled'}>${tr('Comprar')}</button></div>`)(MERC.especial));
 }
 function buyOffer(i) {
   if (i === 9) { const e = MERC.especial; if (GAME.mapaOk || GAME.coins < e.price) return; GAME.coins -= e.price; GAME.mapaOk = true; return notify(T2('Mapa comprado: a saída em expedição agora abre o mapa de regiões.', 'Map bought: leaving on an expedition now opens the region map.'), 4); }
@@ -3077,7 +3084,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>#bmenu{position:fixed;inse
 document.body.insertAdjacentHTML('beforeend', '<div id="bmenu"><div class="bm"></div></div>');
 function bmShow(titulo, botoes, nota) {
   const el = $('bmenu'), bm = el.querySelector('.bm'); bm.innerHTML = `<h3>${titulo}</h3>`; el.classList.add('on'); GAME.ui = true; setMenu();
-  for (const [t, f, off] of botoes) { const b = document.createElement('button'); b.textContent = t; if (off) b.style.opacity = .5; b.addEventListener('click', ev => { ev.stopPropagation(); f(); }); bm.appendChild(b); }
+  for (const [t, f, off] of botoes) { const b = document.createElement('button'); b.innerHTML = t; if (off) b.style.opacity = .5; b.addEventListener('click', ev => { ev.stopPropagation(); f(); }); bm.appendChild(b); }
   if (nota) bm.insertAdjacentHTML('beforeend', `<small>${nota}</small>`);
 }
 function bmClose() { $('bmenu').classList.remove('on'); GAME.ui = false; setMenu(); }
@@ -3274,7 +3281,7 @@ const MIS = { open: false };
 const escH = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function openMissao(i) {
   const m = missoesAtivas()[i]; if (!m || GAME.ui) return; const ls = m.linhas(), ps = m.passos(), done = ps.filter(p => p.st === 'ok').length;
-  $('misb').innerHTML = `<div class="mh"><b>${escH(m.titulo())}</b><button id="misx">✕</button></div><div class="bar"><i style="width:${Math.round(100 * done / ps.length)}%"></i></div><small>${done}/${ps.length} ${T2('passos concluídos', 'steps done')}</small><ol>${ps.map(p => `<li class="${p.st}">${p.st === 'ok' ? '✔' : p.st === 'now' ? '➤' : '○'} ${escH(p.t)}</li>`).join('')}</ol><div class="cur"><b>${T2('Objetivo atual', 'Current objective')}</b><br>${ls.map(escH).join('<br>')}</div>`;
+  $('misb').innerHTML = `<div class="mh"><b>${escH(m.titulo())}</b><button id="misx">✕</button></div><div class="bar"><i style="width:${Math.round(100 * done / ps.length)}%"></i></div><small>${done}/${ps.length} ${T2('passos concluídos', 'steps done')}</small><ol>${ps.map(p => `<li class="${p.st}">${p.st === 'ok' ? '✓' : p.st === 'now' ? '➤' : '○'} ${escH(p.t)}</li>`).join('')}</ol><div class="cur"><b>${T2('Objetivo atual', 'Current objective')}</b><br>${ls.map(escH).join('<br>')}</div>`;
   MIS.open = true; GAME.ui = true; $('misov').classList.add('on'); $('misx').onclick = closeMissao; setMenu();
 }
 outsideClose($('misov'), () => closeMissao());
@@ -3304,7 +3311,7 @@ MISSOES.push({
   titulo: () => T2('Defender a comunidade', 'Defend the community'),
   linhas: () => { const st = GAME.com.stage, f = tqFalta(), L = st >= 2 ? [T2('Pilotar o tanque e destruir a horda', 'Drive the tank and destroy the horde'), T2('Entre no tanque, junto à comunidade (ação: Pilotar)', 'Get in the tank by the community (action: Drive)')]
       : [T2('Reconstruir o tanque da comunidade', 'Rebuild the community tank'), !GAME.plantas.tanque ? T2('Estude a planta do tanque na bancada', 'Study the tank blueprint at the workbench') : !(UP.solda > 0) ? T2('Construa a Estação de solda (Melhorias)', 'Build the Welding station (Upgrades)') : f.length ? T2(`Faltam ${f.length} materiais — veja a lista`, `${f.length} materials missing — see the list`) : T2('Leve tudo ao tanque, junto à comunidade', 'Take everything to the tank by the community')];
-    return L.concat(tqHave().map(r => `${r.h >= r.n ? '✔' : '✘'} ${ITEM[r.k].n} ${r.h}/${r.n}`), [`${UP.solda > 0 ? '✔' : '✘'} ${T2('Estação de solda construída', 'Welding station built')}`]); },
+    return L.concat(tqHave().map(r => `${r.h >= r.n ? '✓' : '✘'} ${ITEM[r.k].n} ${r.h}/${r.n}`), [`${UP.solda > 0 ? '✓' : '✘'} ${T2('Estação de solda construída', 'Welding station built')}`]); },
   passos: () => { const ok = [!!GAME.plantas.tanque, UP.solda > 0, tqFalta().length === 0, GAME.com.stage >= 2, GAME.com.stage >= 3], cur = ok.indexOf(false);
     return ['Estudar a planta do tanque na bancada', 'Construir a Estação de solda', 'Reunir os materiais do tanque', 'Reconstruir o tanque (junto à comunidade)', 'Destruir a horda na estrada'].map((t, i) => ({ t, st: ok[i] ? 'ok' : i === cur ? 'now' : 'wait' })); } });
 // ---------- ganchos: entrar na comunidade / cenas pendentes ----------
@@ -3512,17 +3519,17 @@ function guiaImg(cena) {      // cena: [[tipo, nome, x, y, escala|tamanho, rotul
   return cv2.toDataURL();
 }
 const GUIAS = [
-  { t: ['🦌 Caça, pesca, fogueira e fome', '🦌 Hunting, fishing, campfire and hunger'], cenas: () => [
+  { t: ['Caça, pesca, fogueira e fome', 'Hunting, fishing, campfire and hunger'], cenas: () => [
       [['m', 'cervo', 44, 60, 1.6, T2('Caça', 'Hunt')], ['t', '→', 96, 42], ['i', 'carne_crua', 148, 42, 48, T2('Carne crua', 'Raw meat')], ['m', 'fogueira', 232, 54, 1.5, T2('Fogueira', 'Campfire')], ['t', '→', 290, 42], ['i', 'carne_assada', 340, 42, 48, T2('Assada', 'Cooked')], ['f', 'icone_fome_24x24', 396, 42, 1.4, T2('Fome', 'Hunger'), 24]],
       [['i', 'vara_pesca', 40, 42, 46, T2('Equipe', 'Equip')], ['f', 'botao_menu_pesca_40x40__normal', 104, 40, 1.15, T2('Pescar', 'Fish'), 40], ['m', 'ponto_pesca', 178, 56, 1.3, T2('Anel', 'Ring')], ['t', '→', 232, 42], ['m', 'peixe_pulando', 278, 66, 1.1, T2('Puxe!', 'Pull!')], ['i', 'peixe_carpa_cozido', 340, 42, 46, T2('Asse', 'Cook')], ['f', 'botao_toque_pesca_64x64__normal', 394, 42, .62, T2('Celular', 'Mobile'), 64]]],
     h: ['• <b>Caça:</b> cervos e vacas soltam <b>carne crua</b> (faz mal: asse antes). Construa a <b>fogueira</b> em Melhorias: com carne ou peixe crus na mochila, perto dela, eles assam sozinhos.<br>• <b>Pesca:</b> equipe a <b>vara</b> e toque no <b>botão de pesca</b> (anzol com boia). Lance a linha na água, espere morder (o botão pisca) e puxe. Os <b>anéis dourados</b> rendem mais peixes e raros.<br>• <b>Fome:</b> a barra laranja desce com o tempo. Coma tocando no slot da comida; sem comida você perde vida.',
       '• <b>Hunting:</b> deer and cows drop <b>raw meat</b> (it hurts: cook it first). Build the <b>campfire</b> under Upgrades: with raw meat or fish in your backpack, near it, they cook by themselves.<br>• <b>Fishing:</b> equip the <b>rod</b> and tap the <b>fishing button</b> (hook and bobber). Cast into the water, wait for a bite (the button blinks) and pull. <b>Golden rings</b> give more and rarer fish.<br>• <b>Hunger:</b> the orange bar drops over time. Eat by tapping the food slot; with no food you lose health.'] },
-  { t: ['🏚️ Casas, saque e veículos', '🏚️ Houses, looting and vehicles'], cenas: () => [
+  { t: ['Casas, saque e veículos', 'Houses, looting and vehicles'], cenas: () => [
       [['m', ['casa_ruina_a_x', 'casa_ruina_b_x', 'hospital_x'].find(n => MUNDO[n]) || 'hospital_x', 74, 70, .42, T2('Casas', 'Houses')], ['m', 'seta_entrada', 160, 46, 1.2, T2('Entrar', 'Enter')], ['t', '▲▼', 232, 42], ['m', 'icone_lupa', 300, 42, 1.4, T2('Móveis', 'Furniture')], ['t', '+', 350, 42], ['i', 'curativo', 392, 42, 44, T2('Loot', 'Loot')]],
       [['m', 'lada_abandonado_0', 62, 64, 1.1, T2('Veículos', 'Vehicles')], ['m', 'anel_interacao', 150, 56, 1.4, T2('Marca', 'Mark')], ['f', 'botao_toque_acao_64x64__normal', 232, 42, .62, T2('Segure', 'Hold'), 64], ['t', '→', 286, 42], ['i', 'pano', 338, 42, 44, T2('Saque', 'Loot')], ['i', 'sucata_ferro', 392, 42, 40, '']]],
     h: ['• <b>Entrar:</b> na porta (seta amarela), use <b>Entrar</b>. Prédios grandes têm várias salas e andares (portas e escadas).<br>• <b>Saquear:</b> perto de móveis (lupa), veículos e containers (quadrado piscando), <b>segure o botão vermelho de ação</b> até o círculo encher. Cada um rende uma vez.',
       '• <b>Entering:</b> at a door (yellow arrow) use <b>Enter</b>. Big buildings have several rooms and floors (doors and stairs).<br>• <b>Looting:</b> near furniture (magnifier), vehicles and containers (blinking square), <b>hold the red action button</b> until the circle fills. Each one pays out once.'] },
-  { t: ['🎒 Peso, baú e melhorias', '🎒 Weight, chest and upgrades'], cenas: () => [
+  { t: ['Peso, baú e melhorias', 'Weight, chest and upgrades'], cenas: () => [
       [['i', 'mochila_64', 50, 40, 50, T2('Mochila', 'Backpack')], ['i', 'peso_64', 130, 40, 44, T2('Peso (kg)', 'Weight (kg)')], ['i', 'colete_militar', 210, 40, 46, T2('Bolsos', 'Pockets')], ['i', 'cadeado_64', 290, 40, 40, T2('Trava', 'Blocks')], ['i', 'mochila_militar', 370, 40, 48, T2('Maior', 'Bigger')]],
       [['b', 'bau1f', 56, 66, 1.8, T2('Baú (fechado)', 'Chest (closed)')], ['b', 'bau3a', 152, 66, 1.8, T2('Aberto', 'Open')], ['t', '→', 220, 42], ['i', 'engrenagem_64', 280, 40, 46, T2('Melhorias', 'Upgrades')], ['i', 'martelo', 346, 40, 44, T2('Oficina', 'Workshop')], ['i', 'moeda_64', 396, 40, 36, '']]],
     h: ['• <b>Peso e espaço:</b> cada pilha ocupa um espaço e a mochila tem peso máximo. Cheia ou pesada, você <b>não coleta mais</b>. Mochilas maiores e coletes dão mais espaço.<br>• <b>Baú:</b> construa em <b>Melhorias</b>. Toque num item para guardar e num espaço do baú para pegar; receitas e melhorias <b>usam também o que está no baú</b>.<br>• <b>Melhorias:</b> oficina, alojamento, torre, fogueira, solda… A aba <b>Missões</b> mostra o próximo passo.<br>• <b>Tempo:</b> faça expedições até <b>18:30</b>; à noite a horda ataca a base. Na expedição, a noite escurece e traz a <b>penalidade da noite</b> (toque no quadrinho sob o relógio).',
@@ -3532,8 +3539,9 @@ function mostrarGuias(i = 0) {      // 3 cartoes em sequencia; 'Proximo' abre o 
   const g = GUIAS[i], ultimo = i === GUIAS.length - 1; tutCard(T2(g.t[0], g.t[1]), `<div class="guias">${g.cenas().map(c => `<img class="guia" src="${guiaImg(c)}">`).join('')}</div><div class="gtxt">${T2(g.h[0], g.h[1])}</div>`, ultimo ? T2('Entendi', 'Got it') : T2(`Próximo (${i + 1}/${GUIAS.length}) ▸`, `Next (${i + 1}/${GUIAS.length}) ▸`), ultimo ? null : () => mostrarGuias(i + 1));
 }
 function guiaTick() {      // 2a expedicao (a do tutorial conta como a 1a): mostra os guias ao chegar, uma vez
-  if (S === EXP && GAME.tut && GAME.tut2 === 'done' && GAME.exps >= 2 && !GAME.dicas.guias && !GAME.fade && !CUT.on && !GAME.ui && !TUT.card && !TK.on) { GAME.dicas.guias = 1; mostrarGuias(0); }
+  if (GUIA_AUTO && S === EXP && GAME.tut && GAME.tut2 === 'done' && GAME.exps >= 2 && !GAME.dicas.guias && !GAME.fade && !CUT.on && !GAME.ui && !TUT.card && !TK.on) { GAME.dicas.guias = 1; mostrarGuias(0); }
 }
+const GUIA_AUTO = false;      // os guias nao abrem mais sozinhos: botao (?) no menu do jogo
 
 /* --- 69_viajantes.js --- */
 /* ===== 69_viajantes.js — NPCs DA EXPEDICAO (S.npcs com vn:1; noai p/ o updateNpcs da comunidade) =====
@@ -3705,7 +3713,7 @@ function vnConversa(n) {
 }
 function vnOfertas(n) { const o = []; for (const [id, q] of n.kit.loot) if (ITEM[id] && !(id in EQUIP)) { const t = TROCA.compra.find(x => x[0] === id), p = t ? Math.max(1, Math.round(t[2] / t[1] * q)) : Math.max(2, 2 + n.lv); o.push([id, q, Math.ceil(p * (1 + .12 * (n.lv - 1)))]); } return o.slice(0, 4); }
 function vnNegociar(n) {
-  const of = vnOfertas(n), bs = of.map(([id, q, p]) => [`${ITEM[id].n} ×${q} — 🪙${p}`, () => { if (GAME.coins < p) { notify(T2('Moedas insuficientes', 'Not enough coins'), 2, '#ff9090'); return; } GAME.coins -= p; const i = n.kit.loot.findIndex(l => l[0] === id); if (i >= 0) n.kit.loot.splice(i, 1); giveItem(id, q); bmClose(); vnFala(n, T2('Negócio fechado.', 'Deal.')); }, GAME.coins < p]);
+  const of = vnOfertas(n), bs = of.map(([id, q, p]) => [`${ITEM[id].n} ×${q} — ${UIC('moeda')}${p}`, () => { if (GAME.coins < p) { notify(T2('Moedas insuficientes', 'Not enough coins'), 2, '#ff9090'); return; } GAME.coins -= p; const i = n.kit.loot.findIndex(l => l[0] === id); if (i >= 0) n.kit.loot.splice(i, 1); giveItem(id, q); bmClose(); vnFala(n, T2('Negócio fechado.', 'Deal.')); }, GAME.coins < p]);
   if (!bs.length) { bmShow(n.nome, [[T2('Voltar', 'Back'), () => vnMenu(n)]], T2('Não tenho nada para vender.', 'I have nothing to sell.')); return; }
   bmShow(n.nome, [...bs, [T2('Voltar', 'Back'), () => vnMenu(n)]], T2(`Moedas: ${GAME.coins}`, `Coins: ${GAME.coins}`));
 }
@@ -3719,13 +3727,13 @@ function vnMenu(n) {
   n.d8 = dir8(player.x - n.x, (player.y - n.y) * 2); n.mv = false; n.wait = Math.max(n.wait || 0, 3);
   const tit = n.nome, B = [[T2('Conversar', 'Talk'), () => { bmClose(); vnConversa(n); }]];
   if (n.hired) { B.push([T2('Dispensar', 'Dismiss'), () => { n.hired = false; const hi = VN.hire.indexOf(n); if (hi >= 0) VN.hire.splice(hi, 1); if (S === BASE) { const j = S.npcs.indexOf(n); if (j >= 0) S.npcs.splice(j, 1); } bmClose(); vnFala(n, T2('Boa sorte por aí.', 'Good luck out there.')); }]); }
-  else { B.push([T2('Negociar', 'Trade'), () => vnNegociar(n)]); if (n.tipo === 'merc') { const ok = GAME.coins >= n.preco; B.push([T2(`Contratar ${NPCX.dias} dias — 🪙${n.preco}`, `Hire ${NPCX.dias} days — 🪙${n.preco}`), () => vnContratar(n), !ok]); if (!n.barg) B.push([T2('Barganhar o preço', 'Haggle'), () => { n.barg = 1; if (Math.random() < .5) { n.preco = Math.round(n.preco * .8); vnFala(n, T2('Tá bom, um desconto. Só desta vez.', 'Fine, a discount. Just this once.')); } else { n.preco = Math.round(n.preco * 1.1); vnFala(n, T2('Insulto! O preço subiu.', 'Insulting! The price just went up.')); } bmClose(); }]); }
+  else { B.push([T2('Negociar', 'Trade'), () => vnNegociar(n)]); if (n.tipo === 'merc') { const ok = GAME.coins >= n.preco; B.push([T2(`Contratar ${NPCX.dias} dias — ${UIC('moeda')}${n.preco}`, `Hire ${NPCX.dias} days — ${UIC('moeda')}${n.preco}`), () => vnContratar(n), !ok]); if (!n.barg) B.push([T2('Barganhar o preço', 'Haggle'), () => { n.barg = 1; if (Math.random() < .5) { n.preco = Math.round(n.preco * .8); vnFala(n, T2('Tá bom, um desconto. Só desta vez.', 'Fine, a discount. Just this once.')); } else { n.preco = Math.round(n.preco * 1.1); vnFala(n, T2('Insulto! O preço subiu.', 'Insulting! The price just went up.')); } bmClose(); }]); }
     if (n.mis && NPCX.ganchos.missao) B.push([T2('Missão', 'Mission'), () => { bmClose(); NPCX.ganchos.missao(n); }]);
     B.push([T2('Ameaçar (roubar)', 'Threaten (rob)'), () => { bmClose(); vnVira(n); vnAgro(n); }]); }
   bmShow(tit, B, n.hired ? T2(`Contratado: faltam ${Math.max(1, n.fim - GAME.day)} dia(s). Segue e luta com você.`, `Hired: ${Math.max(1, n.fim - GAME.day)} day(s) left. Follows and fights with you.`) : n.tipo === 'merc' ? T2(`Mercenário: ${NPCX.dias} dias por moedas.`, `Mercenary: ${NPCX.dias} days for coins.`) : T2(`Arma: ${n.arma ? ITEM[n.arma].n : '—'}`, `Weapon: ${n.arma ? ITEM[n.arma].n : '—'}`));
 }
 function vnPedagio(n) {      // saqueador em aviso: pagar pedagio, blefar ou recuar
-  const p = NPCX.ped[n.lv], B = [[T2(`Pagar pedágio — 🪙${p}`, `Pay the toll — 🪙${p}`), () => { if (GAME.coins < p) { notify(T2('Moedas insuficientes', 'Not enough coins'), 2, '#ff9090'); return; } GAME.coins -= p; bmClose(); vnPaz(n); vnFala(n, T2('Pode passar. Hoje.', 'You may pass. Today.')); }, GAME.coins < p],
+  const p = NPCX.ped[n.lv], B = [[T2(`Pagar pedágio — ${UIC('moeda')}${p}`, `Pay the toll — ${UIC('moeda')}${p}`), () => { if (GAME.coins < p) { notify(T2('Moedas insuficientes', 'Not enough coins'), 2, '#ff9090'); return; } GAME.coins -= p; bmClose(); vnPaz(n); vnFala(n, T2('Pode passar. Hoje.', 'You may pass. Today.')); }, GAME.coins < p],
     [T2('Blefar (tenho reforços)', 'Bluff (I have backup)'), () => { bmClose(); const ch = .25 + (armed() ? .2 : 0) + defTotal() * .8 - n.lv * .05; if (Math.random() < ch) { vnPaz(n); vnFala(n, T2('...Esquece. Não vale a briga.', '...Forget it. Not worth the fight.')); } else { n.st = 'ataca'; vnAgro(n); vnFala(n, T2('Mentiroso!', 'Liar!')); } }],
     [T2('Recuar', 'Back off'), () => bmClose()]];
   bmShow(n.nome, B, T2(`Saqueador — ${n.arma ? ITEM[n.arma].n : 'sem arma'}`, `Raider — ${n.arma ? ITEM[n.arma].n : 'unarmed'}`));
@@ -3740,7 +3748,7 @@ function vnDraw1(c) {
   const X = Math.round(n.x), Y = Math.round(n.y);
   if (n.hp < n.hpMax || (n.hostil && n.st !== 'explora')) { const w = 16, f = Math.max(0, n.hp / n.hpMax); c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(X - w / 2 - 1, Y - 36, w + 2, 4); c.fillStyle = n.hostil && !n.paz ? '#d8503a' : '#6ad05a'; c.fillRect(X - w / 2, Y - 35, Math.round(w * f), 2); }
   if (dp < 110 || n.hired || (n.hostil && n.st !== 'explora')) {
-    c.font = '9px monospace'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,12,8,.85)'; const t = `${n.hostil && !n.paz ? '☠ ' : n.hired ? '★ ' : n.tipo === 'merc' ? '⚔ ' : ''}${n.nome}`;
+    c.font = '9px monospace'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(10,12,8,.85)'; const t = `${n.hostil && !n.paz ? '' : n.hired ? '★ ' : ''}${n.nome}`;
     c.strokeText(t, X, Y - 40); c.fillStyle = n.hostil && !n.paz ? '#ff8a70' : n.hired ? '#8ad8ff' : n.tipo === 'merc' ? '#ffd24a' : '#e6ecdc'; c.fillText(t, X, Y - 40); c.textAlign = 'left';
   }
 }
@@ -3874,11 +3882,11 @@ function fxSync() { const on = penAtiva() && !GAME.ui && !GAME.fade && !CUT.on; 
 const fxOpen = () => $('fxov').style.display === 'flex';
 function openFx() {
   if (GAME.ui || GAME.fade || !penAtiva()) return; GAME.ui = true;
-  $('fxbox').innerHTML = `<div class="hd"><b>🌙 ${T2('Penalidade da noite', 'Night penalty')}</b><button id="fxclose">${T2('Fechar', 'Close')}</button></div>
-    <div class="fxl">⏱ ${T2('Agora são', 'Now it is')} <b>${hhmm(GAME.clk)}</b> — ${T2('a noite na expedição vai das 18:30 às 06:00.', 'night on expeditions runs 18:30 to 06:00.')}</div>
-    <div class="fxl">🐢 ${T2('Você fica', 'You are')} <b>25% ${T2('mais lento', 'slower')}</b>.</div>
-    <div class="fxl">💥 ${T2('Você leva', 'You take')} <b>25% ${T2('mais dano', 'more damage')}</b>.</div>
-    <div class="fxl">🎒 ${T2('Se você morrer, perde', 'If you die you lose')} <b>${T2('todos os itens da mochila', 'every backpack item')}</b> — ${T2('a barra rápida e as roupas equipadas ficam a salvo.', 'the hotbar and worn clothes stay safe.')}</div>
+  $('fxbox').innerHTML = `<div class="hd"><b>${T2('Penalidade da noite', 'Night penalty')}</b><button id="fxclose">${T2('Fechar', 'Close')}</button></div>
+    <div class="fxl">${T2('Agora são', 'Now it is')} <b>${hhmm(GAME.clk)}</b> — ${T2('a noite na expedição vai das 18:30 às 06:00.', 'night on expeditions runs 18:30 to 06:00.')}</div>
+    <div class="fxl">${T2('Você fica', 'You are')} <b>25% ${T2('mais lento', 'slower')}</b>.</div>
+    <div class="fxl">${T2('Você leva', 'You take')} <b>25% ${T2('mais dano', 'more damage')}</b>.</div>
+    <div class="fxl">${UIC('mochila')}${T2('Se você morrer, perde', 'If you die you lose')} <b>${T2('todos os itens da mochila', 'every backpack item')}</b> — ${T2('a barra rápida e as roupas equipadas ficam a salvo.', 'the hotbar and worn clothes stay safe.')}</div>
     <div class="fxn">${T2('Só vale na expedição, à noite. Volte ao carro antes das 18:30 para evitar.', 'Only on expeditions, at night. Be back at the car before 18:30 to avoid it.')}</div>`;
   $('fxov').style.display = 'flex'; setMenu();
 }
@@ -4100,10 +4108,10 @@ const saveCfg = () => store.set('posto_cfg', SET);
 const EN = { 'Pescar': 'Fish', 'Recolher linha': 'Reel in line', 'Puxar!': 'Pull!', 'VOCÊ ESCAPOU': 'YOU ESCAPED', 'Decolar': 'Take off', 'Confirmar decolagem': 'Confirm take-off', 'Bateria de carro': 'Car battery', 'Kit de ferramentas': 'Toolkit', 'Munição de fuzil': 'Rifle ammo', 'Munição de fuzil ×8': 'Rifle ammo ×8', 'Estudar': 'Study', 'Bloqueado': 'Locked', 'Mapa de expedições': 'Expedition map', 'Partir': 'Depart', 'Mapa dos sobreviventes': 'Survivors map', 'Região aleatória': 'Random region', 'Cidade em ruínas': 'Ruined city', 'Base militar': 'Military base', 'Planta: Bateria de carro': 'Blueprint: Car battery', 'Planta: Fuzil': 'Blueprint: Rifle', 'Planta: Kit de ferramentas': 'Blueprint: Toolkit', 'Planta: Helicóptero': 'Blueprint: Helicopter', 'Helicóptero': 'Helicopter', 'Hoje ele traz 3 ofertas': 'Today he brings 3 offers', 'Vendido': 'Sold', 'Munição ×12': 'Ammo ×12', 'Flechas ×12': 'Arrows ×12', 'Curativos ×2': 'Bandages ×2', 'Carne assada ×3': 'Roast meat ×3', 'Cartuchos ×8': 'Shells ×8', 'Chapas de aço ×3': 'Steel plates ×3', 'Gasolina ×2': 'Gasoline ×2', 'Kit de sucata': 'Scrap kit', 'Kit de corda e pano': 'Rope & cloth kit', 'Kit de primeiros socorros': 'First-aid kit', 'Kit de guerra': 'War kit', 'Machadinha novo': 'New axe', 'Conversar': 'Talk', 'Comerciar': 'Trade', 'Comerciante': 'Merchant', 'Comprar': 'Buy', 'Vender': 'Sell', 'Nada para vender.': 'Nothing to sell.', 'Estação de solda': 'Welding station', 'Espingarda': 'Shotgun', 'Fuzil': 'Rifle', 'Martelo': 'Hammer', 'Chapa de aço': 'Steel plate', 'Cartucho': 'Shell', 'Comunidade de sobreviventes': 'Survivor community', 'Reparar': 'Repair', 'Continuar': 'Continue', 'Jogar': 'New game', 'Idioma': 'Language', 'Configurações': 'Settings', 'Salvar e sair': 'Save and exit', 'Configurações de HUD': 'HUD settings', 'Voltar': 'Back', 'Fechar': 'Close',
   'Minimapa': 'Minimap', 'Mira automática': 'Auto aim', 'Tamanho dos botões': 'Button size', 'Ligado': 'On', 'Desligado': 'Off', 'Entrar': 'Enter', 'Sair': 'Exit', 'Vasculhar': 'Search', 'Abrir baú': 'Open chest', 'Baú': 'Chest', 'Casa': 'House',
   'Sair em expedição': 'Go on expedition', 'Voltar à base': 'Back to base', 'Pular dia': 'Skip day', 'Pular tutorial': 'Skip tutorial', 'Liberado no passo da expedição': 'Unlocked at the expedition step',
-  'Você está com fome — coma algo (🎒)': 'You are hungry — eat something (🎒)', 'Vida baixa!': 'Low health!', 'Você está sem munição!': 'You are out of ammo!', 'Você está sem flechas!': 'You are out of arrows!', 'Nada de útil aqui.': 'Nothing useful here.',
+  'Você está com fome — coma algo': 'You are hungry — eat something', 'Vida baixa!': 'Low health!', 'Você está sem munição!': 'You are out of ammo!', 'Você está sem flechas!': 'You are out of arrows!', 'Nada de útil aqui.': 'Nothing useful here.',
   'Vasculhando…': 'Searching…', 'Busca cancelada': 'Search cancelled', 'Mochila cheia': 'Backpack full', 'Baú cheio': 'Chest full', 'Munição cheia': 'Ammo full', 'Peixe fisgado! Asse na fogueira da base': 'Fish caught! Cook it at the base campfire',
   'Mordeu! Toque na vara!': 'Bite! Tap the rod!', 'O peixe escapou…': 'The fish got away…', 'Pescando… espere o peixe morder': 'Fishing… wait for a bite', 'Linha recolhida': 'Line reeled in', 'Chegue perto da água (rio, lago ou mar) para pescar': 'Get close to water (river, lake or sea) to fish',
-  'Sem arma na barra rápida — fixe uma (🎒) ou crie na bancada': 'No weapon on the hotbar — pin one (🎒) or craft it', 'Você não está com fome': 'You are not hungry', 'Salve só na base, de dia, depois do tutorial': 'Save only at the base, by day, after the tutorial',
+  'Sem arma na barra rápida — fixe uma ou crie na bancada': 'No weapon on the hotbar — pin one or craft it', 'Você não está com fome': 'You are not hungry', 'Salve só na base, de dia, depois do tutorial': 'Save only at the base, by day, after the tutorial',
   'Jogo salvo': 'Game saved', 'Salvamento indisponível neste navegador': 'Saving is unavailable in this browser', 'O gerador ficou sem combustível — abasteça com 1 gasolina': 'The generator ran out of fuel — refuel it with 1 gasoline',
   'Abastecer (+1 carga)': 'Refuel (+1 charge)', 'Mochila cheia — coma ou solte algo': 'Backpack full — eat or drop something', 'Mochila cheia — solte algo antes': 'Backpack full — drop something first', 'Sem machado — usando as mãos: lento e fraco': 'No axe — using your hands: slow and weak',
   'Uma horda gigante está chegando!': 'A giant horde is coming!', 'Vasculhar (segure)': 'Search (hold)', 'Menu inicial': 'Main menu', 'FIM DE JOGO': 'GAME OVER', 'Zumbis se aproximam! Volte ao carro!': 'Zombies are closing in! Back to the car!' };
@@ -4155,8 +4163,8 @@ function applyHud() { document.documentElement.style.setProperty('--bs', SET.btn
 function renderSet(page) {
   const opt = (k, label, val, id) => `<div class="opt"><span>${tr(label)}</span><button id="${id}">${val}</button></div>`, yn = v => tr(v ? 'Ligado' : 'Desligado');
   $('sbox').innerHTML = page === 'hud'
-    ? `<div class="hd"><b>⚙ ${tr('Configurações de HUD')}</b><button id="sback">${tr(GAME.title ? 'Fechar' : 'Voltar')}</button></div><div class="col">${opt('mapa', 'Minimapa', yn(SET.mapa), 'oMapa')}${opt('auto', 'Mira automática', yn(SET.auto), 'oAuto')}${opt('btn', 'Tamanho dos botões', Math.round(SET.btn * 100) + '%', 'oBtn')}${opt('lang', 'Idioma', SET.lang === 'en' ? 'English' : 'Português', 'oLang')}</div>`
-    : `<div class="hd"><b>⚙ ${tr('Configurações')}</b><button id="sclose">${tr('Fechar')}</button></div><div class="col"><button class="big" id="sHud">${tr('Configurações de HUD')}</button><button class="big" id="sNet">${tr('Multijogador')}${netOn() ? ` (${netCount()}/${NET_MAX})` : ''}</button><button class="big" id="sSave" ${canSave() ? '' : 'style="opacity:.5"'}>${tr('Salvar e sair')}</button><small>${canSave() ? '' : tr('Salve só na base, de dia, depois do tutorial')}</small></div>`;
+    ? `<div class="hd"><b>${UIC('engrenagem')}${tr('Configurações de HUD')}</b><button id="sback">${tr(GAME.title ? 'Fechar' : 'Voltar')}</button></div><div class="col">${opt('mapa', 'Minimapa', yn(SET.mapa), 'oMapa')}${opt('auto', 'Mira automática', yn(SET.auto), 'oAuto')}${opt('btn', 'Tamanho dos botões', Math.round(SET.btn * 100) + '%', 'oBtn')}${opt('lang', 'Idioma', SET.lang === 'en' ? 'English' : 'Português', 'oLang')}</div>`
+    : `<div class="hd"><b>${UIC('engrenagem')}${tr('Configurações')}</b><button id="sclose">${tr('Fechar')}</button></div><div class="col"><button class="big" id="sHud">${tr('Configurações de HUD')}</button><button class="big" id="sNet">${tr('Multijogador')}${netOn() ? ` (${netCount()}/${NET_MAX})` : ''}</button><button class="big" id="sSave" ${canSave() ? '' : 'style="opacity:.5"'}>${tr('Salvar e sair')}</button><small>${canSave() ? '' : tr('Salve só na base, de dia, depois do tutorial')}</small></div>`;
   const on = (id, f) => { const b = $(id); if (b) b.onclick = () => { f(); saveCfg(); applyHud(); renderSet(SET.page); }; };
   on('oMapa', () => SET.mapa = !SET.mapa); on('oAuto', () => SET.auto = !SET.auto); on('oBtn', () => SET.btn = BTNS[(BTNS.indexOf(SET.btn) + 1) % 3] || 1); if ($('oLang')) $('oLang').onclick = toggleLang;
   if ($('sback')) $('sback').onclick = () => GAME.title ? closeSet() : renderSet(SET.page = 'main'); if ($('sclose')) $('sclose').onclick = closeSet; if ($('sHud')) $('sHud').onclick = () => renderSet(SET.page = 'hud'); if ($('sSave')) $('sSave').onclick = saveAndExit;
@@ -4562,7 +4570,7 @@ function netUI() {
   const B = (id, t, cls) => `<button id="${id}"${cls ? ` class="${cls}"` : ''}>${esc(t)}</button>`, sm = t => `<small>${esc(tr(t))}</small>`;
   const codeBox = lab => `${sm(lab)}<textarea id="nCode" readonly>${esc(NET.code)}</textarea><div class="row">${B('nCopy', tr('Copiar'))}${navigator.share ? B('nShare', tr('Compartilhar')) : ''}</div>`;
   const pl = () => { const a = [`<span style="color:${NET_COR[NET.id % 4]}">${esc(netNick())} (${esc(tr('Você'))})</span>`]; if (NET.role === 'guest' && NET.host && NET.host.ok) for (const k in NET.rem) { const r = NET.rem[k]; a.push(`<span style="color:${NET_COR[r.i % 4]}">${esc(r.n)}${r.i === 0 ? ' (' + esc(tr('anfitrião')) + ')' : ''}</span>`); } if (NET.role === 'host') for (const p of NET.peers) if (p.ok) a.push(`<span style="color:${NET_COR[p.id % 4]}">${esc(p.n || tr('Jogador'))}</span>`); return `<div class="pl">${a.join('')}</div>`; };
-  let h = `<h2><span>👥 ${esc(tr('Multijogador'))}${netOn() ? ` ${netCount()}/${NET_MAX}` : ''}</span>${B('nX', tr('Fechar'), 'sec')}</h2>`;
+  let h = `<h2><span>${esc(tr('Multijogador'))}${netOn() ? ` ${netCount()}/${NET_MAX}` : ''}</span>${B('nX', tr('Fechar'), 'sec')}</h2>`;
   if (NET.role === 'solo' && NET.view === 'codigo') h += sm('Código da sala') + `<input id="nCod" class="cod" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="7KQ2M">` + `<div class="row">${B('nGo', tr('Entrar'))}${B('nBack', tr('Voltar'), 'sec')}</div>`;
   else if (NET.role === 'solo' && NET.view === 'entrar') h += sm('Cole o convite do anfitrião') + `<textarea id="nIn"></textarea><div class="row">${B('nJoin', tr('Gerar resposta'))}${B('nBack', tr('Voltar'), 'sec')}</div>`;
   else if (NET.role === 'solo' && NET.view === 'manual') h += sm('Convite manual: sem servidor de salas, trocando dois códigos longos pelo WhatsApp.') + `<div class="row">${B('nHostM', tr('Hospedar (manual)'))}${B('nEnter', tr('Colar convite'))}</div><div class="row">${B('nBack', tr('Voltar'), 'sec')}</div>`;
@@ -4659,26 +4667,26 @@ function netClockSync(c) { if (c == null || !clkOn() || NET.role !== 'guest') re
 /* --- 96_debug.js --- */
 /* ===== 96_debug.js — botao 🐞 do menu: abre/fecha uma lista de atalhos de depuracao. Para novos atalhos, acrescente em DEBUG_ACTIONS: [rotulo, fn]. ===== */
 const DEBUG_ACTIONS = [
-  ['🛒 Cutscene do comerciante', () => {      // so na base: carroca chega pela rota livre, camera acompanha (toque/Espaco pula)
+  ['Cutscene do comerciante', () => {      // so na base: carroca chega pela rota livre, camera acompanha (toque/Espaco pula)
     if (S !== BASE) return notify('Só na base: volte da expedição', 2.5);
     if (GAME.fade || CUT.on) return; closePanel(); closeBau(); if (TRD.open) closeTrade(); GAME.ui = false; GAME.state = 'DAY'; GAME.wave = null; Z.length = 0;
     Object.assign(GAME.merch, { here: true, last: GAME.day, offers: rollOffers() }); setMenu(); cutMerchant();
   }],
-  ['⏭ Pular um dia (automático)', () => {      // atravessa a noite: limpa zumbis/tela e amanhece no proximo dia (com o sorteio normal do comerciante)
+  ['Pular um dia (automático)', () => {      // atravessa a noite: limpa zumbis/tela e amanhece no proximo dia (com o sorteio normal do comerciante)
     if (GAME.fade || CUT.on) return; closePanel(); closeBau(); if (TRD.open) closeTrade(); if (DLG.open) dlgNext(); GAME.ui = false; GAME.wave = null; Z.length = 0; BUL.length = 0; ROAD.on = false; merchLeave(); startDay();
   }],
-  ['🪖 Evento do tanque (guarda + mecânico)', () => {      // dispara a cena como se tivessem passado 2 dias da descoberta da comunidade
+  ['Evento do tanque (guarda + mecânico)', () => {      // dispara a cena como se tivessem passado 2 dias da descoberta da comunidade
     const c = GAME.com; MISSAO_TANQUE.ativa = true;      // religa a missao (hibernada) so nesta sessao
     if (c.stage >= 2) return notify(`A missão do tanque já passou desta fase (stage ${c.stage})`, 3);
     if (S === BASE && GAME.state === 'DAY' && !GAME.fade && !CUT.on) { closePanel(); closeBau(); if (TRD.open) closeTrade(); GAME.ui = false; c.stage = 0; if (!c.found || c.found > GAME.day - COM_MISSAO.dias) c.found = GAME.day - COM_MISSAO.dias; setMenu(); cutComunidadeBase(); }
     else if (S === EXP && EXP.tipo === 'comunidade' && !CUT.on) { c.stage = 0; c.pendIntro = true; }
     else notify('Use na base (de dia) ou dentro da comunidade', 3);
   }],
-  ['🔧 Materiais do tanque (planta, solda e itens)', () => { MISSAO_TANQUE.ativa = true; UP.solda = Math.max(1, UP.solda); GAME.plantas.tanque = true; Object.assign(BAG, TANQUE_REQ); notify('Materiais, planta e solda liberados (debug)', 3); }],
-  [() => `🧱 Colisões: ${DEBUG.on ? 'LIGADO' : 'desligado'}`, () => { DEBUG.on = !DEBUG.on; }],      // mostra as caixas de colisao (F1)
+  ['Materiais do tanque (planta, solda e itens)', () => { MISSAO_TANQUE.ativa = true; UP.solda = Math.max(1, UP.solda); GAME.plantas.tanque = true; Object.assign(BAG, TANQUE_REQ); notify('Materiais, planta e solda liberados (debug)', 3); }],
+  [() => `Colisões: ${DEBUG.on ? 'LIGADO' : 'desligado'}`, () => { DEBUG.on = !DEBUG.on; }],      // mostra as caixas de colisao (F1)
   [() => `∞ Recursos infinitos: ${GAME.inf ? 'LIGADO' : 'desligado'}`, () => $('mInf').click()],
-  ['📘 Desbloquear todas as plantas', () => { for (const p of Object.values(PLANTAS)) GAME.plantas[p.id] = true; notify('Todas as plantas estudadas (debug)', 2.5); }],
-  ['🗺 Liberar o mapa de regiões', () => { GAME.mapaOk = true; notify('Mapa liberado (debug): Sair em expedição abre o mapa', 3); }],
+  ['Desbloquear todas as plantas', () => { for (const p of Object.values(PLANTAS)) GAME.plantas[p.id] = true; notify('Todas as plantas estudadas (debug)', 2.5); }],
+  ['Liberar o mapa de regiões', () => { GAME.mapaOk = true; notify('Mapa liberado (debug): Sair em expedição abre o mapa', 3); }],
 ];
 if (DEBUG_UI) {
   document.head.insertAdjacentHTML('beforeend', '<style>#dbgList{max-height:calc(100vh - 80px);overflow-y:auto;position:fixed;top:calc(64px + env(safe-area-inset-top,0));right:calc(8px + env(safe-area-inset-right,0));display:none;flex-direction:column;gap:7px;z-index:12}#dbgList.on{display:flex}#dbgList button{font:600 14px ui-monospace,monospace;color:#e6ecdc;background:rgba(20,26,18,.88);border:1px solid rgba(201,210,188,.45);border-radius:9px;padding:9px 12px;text-align:left}#mDbg.on{background:rgba(90,120,60,.8)}</style>');
@@ -4692,23 +4700,26 @@ if (DEBUG_UI) {
 }
 
 const jumpClk = (h, m = 0) => { if (!clkOn()) return notify('O relógio só roda depois do tutorial', 2.5); const alvo = h * 60 + m, cur = minOf(GAME.clk); GAME.clk += ((alvo - cur) % 1440 + 1440) % 1440 || 1440; notify('Hora: ' + hhmm(GAME.clk), 2); };
-DEBUG_ACTIONS.push(['🕐 Relógio +1 hora', () => { if (!clkOn()) return notify('O relógio só roda depois do tutorial', 2.5); GAME.clk += 60; notify('Hora: ' + hhmm(GAME.clk), 2); }], ['🌆 Relógio → 17:25 (anoitecer)', () => jumpClk(17, 25)], ['🌙 Relógio → 18:25 (horda/noite)', () => jumpClk(18, 25)], ['🌅 Relógio → 05:55 (amanhecer)', () => jumpClk(5, 55)]);
+DEBUG_ACTIONS.push(['Relógio +1 hora', () => { if (!clkOn()) return notify('O relógio só roda depois do tutorial', 2.5); GAME.clk += 60; notify('Hora: ' + hhmm(GAME.clk), 2); }], ['Relógio → 17:25 (anoitecer)', () => jumpClk(17, 25)], ['Relógio → 18:25 (horda/noite)', () => jumpClk(18, 25)], ['Relógio → 05:55 (amanhecer)', () => jumpClk(5, 55)]);
 
-DEBUG_ACTIONS.push(['☁ Clima: automático', () => { CLIMA.forcado = null; notify('Clima automático', 2); }], ['🌫 Clima: neblina leve', () => { CLIMA.forcado = 'neblina'; }], ['🌫 Clima: neblina densa', () => { CLIMA.forcado = 'neblina_densa'; }], ['🌧 Clima: chuva', () => { CLIMA.forcado = 'chuva'; }], ['☀ Clima: limpo', () => { CLIMA.forcado = 'limpo'; }]);
+DEBUG_ACTIONS.push(['Clima: automático', () => { CLIMA.forcado = null; notify('Clima automático', 2); }], ['Clima: neblina leve', () => { CLIMA.forcado = 'neblina'; }], ['Clima: neblina densa', () => { CLIMA.forcado = 'neblina_densa'; }], ['Clima: chuva', () => { CLIMA.forcado = 'chuva'; }], ['Clima: limpo', () => { CLIMA.forcado = 'limpo'; }]);
 
 /* --- 96_menu.js --- */
-/* ===== 96_menu.js — menu inicial com scroll + botao Tela cheia (titulo e jogo: abaixo do botao de depuracao). ===== */
+/* ===== 96_menu.js — menu inicial com scroll + botao Tela cheia (titulo: icone no canto superior esquerdo; jogo: abaixo do botao de depuracao). Sem o texto de rodape. ===== */
 document.head.insertAdjacentHTML('beforeend', `<style>
-#title{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;place-items:start center}#title .box{margin:auto 0;padding-top:12px;padding-bottom:12px}
+#title{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;place-items:start center}#title .box{margin:auto 0;padding-top:12px;padding-bottom:12px}#title .foot{display:none!important}
+#tFull{position:fixed!important;left:calc(10px + env(safe-area-inset-left,0px));top:calc(10px + env(safe-area-inset-top,0px));width:calc(var(--us,1)*48px)!important;height:calc(var(--us,1)*48px)!important;padding:0!important;border:0!important;border-image:none!important;font-size:0!important;color:transparent!important;background:url(${IMGSRC.ui_botao_menu_tela_cheia_40x40}) 0 0/200% 100% no-repeat!important;image-rendering:pixelated;z-index:2}#tFull:active{background-position:100% 0!important}
 #setov{overflow-y:auto;overscroll-behavior:contain}#setov #sbox{max-height:92vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #netov,#netbox{overscroll-behavior:contain}#netbox{max-height:92vh;overflow-y:auto;touch-action:pan-y}
 body.dbg #menu #mFull{position:fixed;top:calc(8px + env(safe-area-inset-top,0px) + var(--us,1)*49px);right:calc(8px + env(safe-area-inset-right,0px))}
 body.dbg #dbgList{top:calc(64px + var(--us,1)*49px + env(safe-area-inset-top,0px))}
 </style>`);
 if (typeof DEBUG_UI !== 'undefined' && DEBUG_UI) document.body.classList.add('dbg');
-$('tSet').insertAdjacentHTML('beforebegin', '<button id="tFull"></button>'); $('tFull').onclick = toggleFS;
-Object.assign(EN, { 'Tela cheia': 'Fullscreen' });
-const _renderTitle96 = renderTitle; renderTitle = function () { _renderTitle96(); $('tFull').textContent = tr('Tela cheia'); };
+$('title').insertAdjacentHTML('beforeend', '<button id="tFull" title="Tela cheia"></button>'); $('tFull').onclick = toggleFS;
+// botao (?) de dicas: abre os guias ilustrados (antes abriam sozinhos na 2a expedicao)
+document.getElementById('menu').insertAdjacentHTML('beforeend', '<button id="mGuia" title="Dicas"></button>'); $('mGuia').style.display = 'block';
+$('mGuia').onclick = () => { if (GAME.ui || GAME.fade || CUT.on || GAME.title) return; mostrarGuias(0); };
+document.head.insertAdjacentHTML('beforeend', `<style>#menu #mGuia{display:block;width:calc(var(--us,1)*40px);height:calc(var(--us,1)*40px);padding:0;border:0;border-image:none;font-size:0;color:transparent;background:url(${IMGSRC.ui_interrogacao}) center/62% no-repeat,url(${IMGSRC.ui_slot_inventario_40x40__vazio}) 0 0/100% 100% no-repeat;image-rendering:pixelated}#menu #mGuia:active{filter:brightness(.8)}body.cut #menu #mGuia{display:none}</style>`);
 
 /* --- 97_skin.js --- */
 /* ===== 97_skin.js — KIT DE INTERFACE em CSS (ui_pacote1..4; tools/gen_ui.py -> assets/ui, IMGSRC['ui_<nome>']): molduras de 9 fatias nas janelas (border-image), botoes/abas/slots/fichas/chips com estados,
@@ -4730,7 +4741,7 @@ const _renderTitle96 = renderTitle; renderTitle = function () { _renderTitle96()
   css += '#gover h1{color:#7a1d12!important}#gover p{opacity:1!important}#dlg b,#dlg #dname{color:#7a1d12}#dlg small{opacity:.7}#misb .mh b{color:#5a3208!important}#misb .cur{background:rgba(255,255,255,.35)!important;border-color:#6a5a38!important;color:#2a2014}#misb .bar{background:rgba(0,0,0,.25)!important}#misb li.now{color:#7a1d12!important}#misb small{color:#4a3a22}#msInfo{color:#2a1a08}';
   // ---------- botoes (madeira nas oficinas/baus/troca, metal no menu) ----------
   css += state('.bx button,#trade button,#mapsel button.go,#misb button:not(#misx),#msClose.x', 'madeira', '96x24', `${us(2)} ${us(8)}`) + `.bx button,#trade button,#mapsel button.go{${txt};font-weight:700}`;
-  css += state('#menu button:not(#mFull):not(#mZoom):not(#mInf):not(#mSet):not(#mDbg):not(#mPesca)', 'metal', '160x28', `${us(1)} ${us(8)}`) + `#menu button{${txt};font-weight:700}`;
+  css += state('#menu button:not(#mFull):not(#mZoom):not(#mInf):not(#mSet):not(#mDbg):not(#mPesca):not(#mGuia)', 'metal', '160x28', `${us(1)} ${us(8)}`) + `#menu button{${txt};font-weight:700}`;
   css += state('#dbgList button', 'metal', '160x28', `${us(1)} ${us(8)}`) + `#dbgList button{${txt}}`;
   css += fixed('#pclose,#misx,#msClose,#tclose', 'botao_fechar_20x20__normal', 'botao_fechar_20x20__pressionado', 20, 20) + '#pclose,#misx,#msClose,#tclose{flex:none}';
   for (const [id, nm] of [['mFull', 'tela_cheia'], ['mZoom', 'zoom'], ['mInf', 'infinito'], ['mSet', 'engrenagem'], ['mDbg', 'depuracao']]) css += `#menu #${id}{display:block;width:${us(40)};height:${us(40)};padding:0;border:0;font-size:0;color:transparent;background:${U('botao_menu_' + nm + '_40x40')} 0 0/200% 100% no-repeat;image-rendering:pixelated}#menu #${id}:active,#menu #${id}.on{background-position:100% 0}`;
@@ -4809,8 +4820,8 @@ function uiWeapon(c) {      // arma na mao (machado ou arma de fogo + municao), 
 const ORI = { bloq: false, lock: 0 };
 (function () {
   const toque = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  document.head.insertAdjacentHTML('beforeend', '<style>#rot{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#080a07;color:#e6ecdc;font:700 18px ui-monospace,monospace;text-align:center;padding:24px;touch-action:none}#rot.on{display:flex}#rot .ph{font-size:72px;animation:rotfone 2.4s ease-in-out infinite}#rot small{font-weight:400;font-size:13px;opacity:.75;max-width:320px;line-height:1.4}@keyframes rotfone{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}</style>');
-  document.body.insertAdjacentHTML('beforeend', '<div id="rot"><div class="ph">📱</div><div id="rott"></div><small id="rots"></small></div>');
+  document.head.insertAdjacentHTML('beforeend', '<style>#rot{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#080a07;color:#e6ecdc;font:700 18px ui-monospace,monospace;text-align:center;padding:24px;touch-action:none}#rot.on{display:flex}#rot .ph{width:38px;height:66px;box-sizing:border-box;border:4px solid #c9d2bc;border-radius:7px;box-shadow:inset 0 -9px 0 -5px #c9d2bc;animation:rotfone 2.4s ease-in-out infinite}#rot small{font-weight:400;font-size:13px;opacity:.75;max-width:320px;line-height:1.4}@keyframes rotfone{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}</style>');
+  document.body.insertAdjacentHTML('beforeend', '<div id="rot"><div class="ph"></div><div id="rott"></div><small id="rots"></small></div>');
   const lock = () => { try { const o = screen.orientation; if (o && o.lock) { ORI.lock++; o.lock('landscape').catch(() => {}); } } catch (e) {} };
   const upd = () => {
     const p = innerHeight > innerWidth * 1.05 && toque(); if (p !== ORI.bloq) { ORI.bloq = p; for (const k in KEY) KEY[k] = false; if (typeof TOUCH === 'object') { TOUCH.action = false; TOUCH.fire = false; } }
