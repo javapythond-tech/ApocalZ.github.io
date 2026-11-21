@@ -4215,6 +4215,7 @@ async function netUnpack(c) {
 }
 // espera juntar os candidatos ICE (sem "trickle": tudo vai num codigo so); limite de 4 s
 const netGather = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 4000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
+const netSendS = (P, s) => { if (P && P.dc && P.dc.readyState === 'open') try { P.dc.send(s); } catch (e) {} };      // ja serializado
 const netSend = (P, m) => { if (P && P.dc && P.dc.readyState === 'open') try { P.dc.send(JSON.stringify(m)); } catch (e) {} };
 // erro do navegador -> frase util (dentro do visualizador do Claude o WebRTC e bloqueado: precisa abrir o jogo pelo site/servidor)
 const netWhy = e => /RTC|WebRTC|not allowed|NotAllowed|security|sandbox/i.test(e.name + ' ' + e.message) ? tr('Multijogador bloqueado aqui: abra o jogo pelo site ou pelo servidor local') : e.message;
@@ -4294,7 +4295,9 @@ function netPut(i, q) {
   if (q.f) r.fxT = CLK.t + .12; Object.assign(r, { tx: q.x, ty: q.y, d8: q.d | 0, moving: !!q.m, sc: q.sc, h: !!q.h, n: q.n || tr('Jogador') }); if (q.pg != null) r.pg = q.pg;
   if (r.sc !== r.lsc) { r.x = q.x; r.y = q.y; r.lsc = r.sc; }      // trocou de cena: teleporta (sem deslizar pelo mapa)
 }
-const netEnts = () => { if (!netOn()) return []; const sc = netScene(), o = []; for (const k in NET.rem) { const r = NET.rem[k]; if (r.sc === sc && !r.h) o.push(r); } return o; };
+const NETC = { t: -1, e: [], zt: -1, z: null };      // caches por quadro (CLK.t): evita refazer listas varias vezes no mesmo quadro
+const NET_VAZIO = [];
+const netEnts = () => { if (!netOn()) return NET_VAZIO; if (NETC.t === CLK.t) return NETC.e; const sc = netScene(), o = []; for (const k in NET.rem) { const r = NET.rem[k]; if (r.sc === sc && !r.h) o.push(r); } NETC.t = CLK.t; NETC.e = o; return o; };
 function netDraw(c) {
   const dt = Math.min(.1, Math.max(0, CLK.t - (this.lt ?? CLK.t))); this.lt = CLK.t; const k = 1 - Math.exp(-dt * 14);
   if (Math.hypot(this.tx - this.x, this.ty - this.y) > 120) { this.x = this.tx; this.y = this.ty; } else { this.x += (this.tx - this.x) * k; this.y += (this.ty - this.y) * k; }
@@ -4310,8 +4313,9 @@ function netTick() {
   if (NET.role !== 'host') return;
   const ps = [{ ...netMe(), i: 0 }];
   for (const p of NET.peers) { const r = NET.rem[p.id]; if (p.ok && r) ps.push({ pg: p.rtt, i: p.id, x: r.tx, y: r.ty, d: r.d8, m: r.moving ? 1 : 0, sc: r.sc, h: r.h ? 1 : 0, n: r.n, f: (r.fxT || 0) > CLK.t ? 1 : 0 }); }
-  const sc = netScene(), zs = netZPack(), vs = vnPack(), base = { k: 'w', ps, c: GAME.clk, hw: GAME.wave ? 1 : 0, dy: GAME.day, cy: GAME.cyc, hc: GAME.hordeCyc };
-  for (const p of NET.peers) if (p.ok) { const r = NET.rem[p.id]; netSend(p, r && r.sc === sc && !r.h ? { ...base, z: zs, v: vs } : base); }      // zumbis so para quem esta na minha cena
+  const sc = netScene(), base = { k: 'w', ps, c: GAME.clk, hw: GAME.wave ? 1 : 0, dy: GAME.day, cy: GAME.cyc, hc: GAME.hordeCyc }; let sB = null, sZ = null;      // cada pacote e serializado UMA vez e reaproveitado para todos os amigos
+  for (const p of NET.peers) if (p.ok) { const r = NET.rem[p.id], junto = r && r.sc === sc && !r.h;      // zumbis/viajantes so para quem esta na minha cena (e so sao empacotados se alguem estiver)
+    netSendS(p, junto ? (sZ || (sZ = JSON.stringify({ ...base, z: netZPack(), v: vnPack() }))) : (sB || (sB = JSON.stringify(base)))); }
   netBTickHost();
 }
 setInterval(netTick, NET_HZ);
@@ -4355,7 +4359,9 @@ function netBHost(P, m) {
   else if (m.k === 'gen') { if (UP.gerador > 0) GEN.left = Math.max(0, Math.min(3, m.v | 0)); }
   else if (m.k === 'bq') P.bh = null;      // amigo recarregou o save: reenviar a base
 }
-function netBTickHost() {      // manda a base so quando muda (ou para quem acabou de entrar)
+const NETBT = { n: 0 };
+function netBTickHost() {      // manda a base so quando muda (ou para quem acabou de entrar); confere a cada 4 pacotes (~0,26 s), na hora para quem ainda nao recebeu
+  if (++NETBT.n % 4 && !NET.peers.some(p => p.ok && p.n && p.bh == null)) return;
   const s = JSON.stringify({ up: UP, gen: GEN.left, bau: BAU.slots, day: GAME.day, mc: GAME.merch.here ? { o: GAME.merch.offers, l: GAME.merch.last } : 0 });
   for (const p of NET.peers) if (p.ok && p.bh !== s && p.n) { p.bh = s; netSend(p, { k: 'base', ...JSON.parse(s) }); }
 }
@@ -4683,10 +4689,11 @@ const NETZ = { ids: 0, dead: {}, clkTol: 3, clkK: .2 };      // clkTol: minutos 
 const netMirror = () => NET.role === 'guest' && !!NET.host && NET.host.ok && NET.hsc != null && NET.hsc === netScene();
 
 // ---- ANFITRIAO: alvos dos zumbis = eu + amigos visiveis na minha cena (posicao recebida, nao a suavizada) ----
-function zPlayers() {
-  const L = [player]; if (NET.role !== 'host') return L;
-  for (const r of netEnts()) L.push({ x: r.tx, y: r.ty, r });
-  return L;
+const ZP_SO = [];
+function zPlayers() {      // cache por quadro (chamado por zumbis e saqueadores)
+  if (NET.role !== 'host') { ZP_SO[0] = player; ZP_SO.length = 1; return ZP_SO; } if (NETC.zt === CLK.t && NETC.z) return NETC.z;
+  const L = [player]; for (const r of netEnts()) L.push({ x: r.tx, y: r.ty, r });
+  NETC.zt = CLK.t; NETC.z = L; return L;
 }
 function zTarget(z, L) {
   if (L.length === 1) return L[0]; let b = L[0], bd = gdist(z.x, z.y, b.x, b.y);
@@ -4703,12 +4710,15 @@ function netZHit(m) {      // anfitriao recebe dano de um amigo
   if (z.hp <= 0) z.rk = true;      // abatido pelo amigo: o saque ficou com ele (onKill pula)
 }
 // lista compacta: [id, x*10, y*10, tipo, direcao, vida, agressivo, levou golpe]
-const netZPack = () => Z.map(z => [z.id || (z.id = ++NETZ.ids), Math.round(z.x * 10), Math.round(z.y * 10), z.kind, z.d8 | 0, Math.round(z.hp * 100) / 100, z.aggro ? 1 : 0, z.hit > 0 ? 1 : 0]);
+const ZKI = {}, ZKN = []; function zkIdx(k) { let i = ZKI[k]; if (i == null) { ZKN.length || ZKN.push(...Object.keys(ZK)); i = ZKI[k] = ZKN.indexOf(k); } return i < 0 ? k : i; }      // tipo vira numero (pacote menor); nome se desconhecido
+const netZPack = () => Z.map(z => [z.id || (z.id = ++NETZ.ids), Math.round(z.x * 10), Math.round(z.y * 10), zkIdx(z.kind), z.d8 | 0, Math.round(z.hp * 100) / 100, z.aggro ? 1 : 0, z.hit > 0 ? 1 : 0]);
 
 // ---- AMIGO: espelho dos zumbis do anfitriao ----
 function netZApply(list) {
   const by = new Map(); for (const z of Z) if (z.nid) by.set(z.nid, z); const out = [];
-  for (const [id, x, y, kind, d8, hp, ag, hit] of list) {
+  if (!ZKN.length) ZKN.push(...Object.keys(ZK));
+  for (let [id, x, y, kind, d8, hp, ag, hit] of list) {
+    if (typeof kind === 'number') kind = ZKN[kind];
     if ((NETZ.dead[id] || 0) > CLK.t) continue; const K = ZK[kind]; if (!K) continue;
     let z = by.get(id);
     if (!z) z = { nid: id, x: x / 10, y: y / 10, kind, r: K.r, armor: K.armor || 0, dmg: K.dmg, hp, hp0: hp, sp: K.sp[0], d8, t: Math.random() * 9, g: -id, aggro: !!ag, atk: 0, hit: 0, wob: Math.random() * 6, wd: 0, wt: 0, s: 1, draw: zdraw };
