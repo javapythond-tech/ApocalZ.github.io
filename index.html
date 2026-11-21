@@ -3982,7 +3982,7 @@ document.head.insertAdjacentHTML('beforeend', '<style>#menu{position:fixed;top:c
 document.body.insertAdjacentHTML('beforeend', '<div id="menu"><button id="mFull" title="Tela cheia (F)">⛶</button><button id="mZoom" title="Zoom">🔍</button><button id="mInf" title="Recursos infinitos (teste)">∞</button><button id="mHouse">Entrar na casa</button><button id="mChest">Abrir baú</button><button id="mSolda">Estação de solda</button><button id="mPesca" title="Pescar (P)"></button><button id="mCar">Sair em expedição</button><button id="mSkip">Pular dia</button><button id="mTut">Pular tutorial</button><button id="mAct"></button><button id="mAct2"></button><button id="mBack">Voltar à base</button></div>');
 function setMenu() {
   const day = S === BASE && GAME.state === 'DAY' && !GAME.fade && !GAME.ui;
-  $('mSkip').style.display = day && (GAME.tut || TUT.step === 'night') ? 'block' : 'none'; $('mSkip').textContent = clkOn() ? T2('Esperar a noite (18:30)', 'Wait for night (18:30)') : T2('Pular dia', 'Skip day');
+  $('mSkip').style.display = day && (GAME.tut || TUT.step === 'night') ? 'block' : 'none'; $('mSkip').textContent = clkOn() ? T2('Esperar a noite', 'Wait for night') : T2('Pular dia', 'Skip day');
   $('mTut').style.display = day && !GAME.tut ? 'block' : 'none';
   $('mCar').style.display = day && VOLGA.near ? 'block' : 'none';                       // a expedicao sai pelo Volga estacionado na base
   const expOk = GAME.tut || TUT.step === 'car'; const bloq = clkOn() ? !expHoraOk() : GAME.expUsed; $('mCar').disabled = bloq || !expOk; $('mCar').textContent = !expOk ? 'Liberado no passo da expedição' : bloq ? (clkOn() ? 'Já anoiteceu (saídas até 18:30)' : 'Expedição feita hoje') : 'Sair em expedição';
